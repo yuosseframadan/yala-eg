@@ -1,18 +1,18 @@
 window.SUPABASE_URL = "https://rsujrvuepaymnreojywf.supabase.co";
 window.SUPABASE_KEY = "sb_publishable_ujSZ_okHds1JfYWlZ1fvQw_ulMLkytV";
 window.IK_URL = "https://ik.imagekit.io/wz76qvc4n";
-window.MAIN_WA = "201092377837";
+window.MAIN_WA = "201556945860";
 window.VAPID_PUBLIC = "BIt41-YMObscOIXgaHsGv_obGhGxnB5HsWqMdetrE-CwiMQzZMHaShxn_mGO9nQ3hHEtUV_6DFK2ivp1N3WWbOI";
 window.COMMISSION = .05;
-window.FIREBASE_CONFIG = { apiKey: "", authDomain: "", projectId: "", appId: "" };
 window.AREAS = ["المساكن", "الشرق", "الغرب", "شارع بورسعيد", "المدينة الصناعية", "شارع صلاح دعدور", "شارع السوق", "المقابر"];
 window.PLANS = {
-  p0: { n: "الباقة التجريبية (لمرة واحدة فقط)", max: 15, fee: 0, rate: .10 },
-  p1: { n: "الباقة الأساسية", max: 25, fee: 500, rate: .05 },
-  p2: { n: "الباقة المتوسطة", max: 40, fee: 750, rate: .05 },
-  p3: { n: "الباقة المتقدمة", max: 60, fee: 1200, rate: .05 },
-  p4: { n: "الباقة المفتوحة VIP", max: Infinity, fee: 1500, rate: .05 }
+  p0: { n: "باقة البداية (بدون اشتراك)", max: 20, fee: 0, rate: .10 },
+  p1: { n: "الباقة الأساسية", max: 45, fee: 500, rate: .05 },
+  p2: { n: "الباقة المتوسطة", max: 80, fee: 750, rate: .05 },
+  p3: { n: "الباقة المتقدمة", max: 150, fee: 1200, rate: .05 },
+  p4: { n: "باقة VIP المفتوحة", max: Infinity, fee: 1500, rate: .05 }
 };
+window.isFeatured = p => ["p1", "p2", "p3", "p4"].includes(p);
 window.SPECIAL_RATE = .04;
 window.devHash = async () => {
   try {
@@ -153,16 +153,18 @@ window.EMO = { "🛵": "bike", "✔": "check", "✅": "checkc", "⏳": "clock", 
   if (document.body) go(); else addEventListener("DOMContentLoaded", go);
 })();
 
-const COLS = "id,name,price,old_price,stock,cat,seller,merchant_name,image_url,extra_images,desc,offer_end,merchant_id,merchant_phone,created_at";
+const COLS = "id,name,price,old_price,stock,cat,seller,merchant_name,image_url,extra_images,desc,offer_end,merchant_id,merchant_phone,created_at,city_id,m_open,m_plan";
 window.mapRow = r => {
   const imgs = [r.image_url, ...(r.extra_images || [])].filter(Boolean);
   return { id: r.id, name: r.name, price: +r.price, oldPrice: r.old_price ? +r.old_price : null, stock: r.stock, cat: r.cat || "",
     seller: r.merchant_name || r.seller || "yala-eg", img: imgs[0] || "", imgs, desc: r.desc || "", offerEnd: r.offer_end,
-    mid: r.merchant_id, mphone: r.merchant_phone, created: r.created_at };
+    mid: r.merchant_id, mphone: r.merchant_phone, created: r.created_at, city: r.city_id, mopen: r.m_open !== false, mplan: r.m_plan || "" };
 };
 window.loadProducts = async () => {
   if (!window.sb) throw new Error("Supabase غير متصل");
-  const { data, error } = await window.sb.from("products").select(COLS).order("id", { ascending: false });
+  let q = window.sb.from("products").select(COLS).order("id", { ascending: false });
+  if (window.CITY_ID) q = q.or("city_id.is.null,city_id.eq." + window.CITY_ID);
+  const { data, error } = await q;
   if (error) throw error;
   return data.map(window.mapRow);
 };
@@ -182,7 +184,7 @@ window.PF = {
 <div><label>نهاية العرض (اختياري)</label><input id="p_end" type="datetime-local"></div>
 ${admin ? `<div><label>التاجر</label><select id="p_mid"></select></div><div><label>أو اسم تاجر يدوي</label><input id="p_mname"></div>` : ""}
 </div>
-<label>رابط الصورة الأساسية (من أي موقع أو ImageKit)</label><input id="p_img" dir="ltr" placeholder="https://... أو honey.jpg"><img id="p_prev" class="prev" alt="" hidden>
+<label>رابط الصورة الأساسية (من أي موقع أو ImageKit)</label><input id="p_img" dir="ltr" placeholder="https://... أو honey.jpg"><label>أو ارفع صورة من جهازك (بتتضغط تلقائياً لأقل من 150KB)</label><input id="p_file" type="file" accept="image/*"> <small id="p_fs" class="mu"></small><img id="p_prev" class="prev" alt="" hidden>
 <label>صور إضافية (رابط في كل سطر)</label><textarea id="p_more" rows="2" dir="ltr"></textarea>
 <label>الوصف</label><textarea id="p_desc" rows="3"></textarea>
 <div class="row" style="margin-top:8px"><button class="btn">حفظ</button><button type="button" class="btn s" id="p_cl">مسح / إلغاء التعديل</button></div></form>`;
@@ -298,3 +300,64 @@ window.Act = {
 };
 // حفظ نسخة من بيانات اللوحة على الجهاز (عشان متضيعش وتظهر فوراً)
 window.snap = { get: k => { try { return JSON.parse(localStorage.getItem("snap_" + k)) } catch (x) { return null } }, set: (k, v) => { try { localStorage.setItem("snap_" + k, JSON.stringify(v)) } catch (x) { } } };
+
+window.Snd = (() => {
+  const mk = src => { const a = new Audio(src); a.preload = "auto"; return a; };
+  let ring = null, note = null, timer = null, unlocked = false;
+  const init = () => { if (!ring) { ring = mk("store-ring.mp3"); note = mk("notification.mp3"); } };
+  const unlock = () => {
+    if (unlocked) return; unlocked = true; init();
+    [ring, note].forEach(a => { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); });
+  };
+  ["pointerdown", "keydown", "touchstart"].forEach(e => addEventListener(e, unlock, { once: true, passive: true }));
+  return {
+    unlock,
+    note() { init(); try { note.currentTime = 0; note.play().catch(() => {}); } catch (e) {} },
+    startRing() {
+      init(); if (timer) return;
+      const go = () => { try { ring.currentTime = 0; ring.play().catch(() => {}); } catch (e) {} if (navigator.vibrate) navigator.vibrate([400, 200, 400]); };
+      go(); timer = setInterval(go, 4000);
+    },
+    stopRing() { if (timer) { clearInterval(timer); timer = null; } try { if (ring) { ring.pause(); ring.currentTime = 0; } } catch (e) {} },
+    ringing: () => !!timer
+  };
+})();
+window.loadCities = async () => {
+  if (!window.sb) return [];
+  const { data } = await window.sb.from("cities").select("*").eq("is_active", true).order("sort").order("id");
+  return data || [];
+};
+window.compressImage = async (file, maxBytes = 150 * 1024) => {
+  const bmp = await (window.createImageBitmap ? createImageBitmap(file) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); }));
+  const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  let w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const c = document.createElement("canvas");
+  for (let round = 0; round < 6; round++) {
+    c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
+    for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", q));
+      if (blob && blob.size <= maxBytes) return blob;
+    }
+    w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+  }
+  throw new Error("تعذر ضغط الصورة");
+};
+window.uploadProductImage = async (sb, file, folder) => {
+  if (!/^image\//.test(file.type)) throw new Error("اختار ملف صورة");
+  const blob = await compressImage(file);
+  const path = folder + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+  const { error } = await sb.storage.from("products").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+  if (error) throw error;
+  return { url: sb.storage.from("products").getPublicUrl(path).data.publicUrl, size: blob.size };
+};
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "p_file" || !ev.target.files[0]) return;
+  const st = document.getElementById("p_fs"), inp = document.getElementById("p_img");
+  try {
+    st.textContent = "جاري الضغط والرفع…";
+    const r = await uploadProductImage(window.sb, ev.target.files[0], String(window.UPLOAD_FOLDER || "admin"));
+    inp.value = r.url; inp.dispatchEvent(new Event("input", { bubbles: true }));
+    st.textContent = "اترفعت (" + Math.round(r.size / 1024) + " KB)";
+  } catch (e) { st.textContent = friendly(e && e.message ? e.message : String(e)); } finally { ev.target.value = ""; }
+});

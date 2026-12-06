@@ -27,7 +27,10 @@ Deno.serve(async (req) => {
     if (!byCron) {
       const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
       const { data } = await admin.auth.getUser(token);
-      byAdmin = !!data?.user && data.user.id === Deno.env.get("ADMIN_UID");
+      if (data?.user) {
+        const { data: prof } = await admin.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+        byAdmin = prof?.role === "admin" || data.user.id === Deno.env.get("ADMIN_UID");
+      }
     }
     if (!byCron && !byAdmin) return json({ error: "غير مصرح" }, 401);
 
@@ -37,10 +40,12 @@ Deno.serve(async (req) => {
     let payload: Record<string, string>;
     if (mode === "cart") {
       q = q.lt("cart_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).eq("cart_reminded", false);
-      payload = { title: "🛒 سلتك لسه مستنياك في yala-eg!", body: "كمل طلبك بسرعة والحق العروض قبل ما تخلص", url: "./#/" };
+      payload = { title: "سلتك لسه مستنياك في yala-eg", body: "كمل طلبك بسرعة والحق العروض قبل ما تخلص", url: "./#/" };
     } else {
       if (!body.title) return json({ error: "العنوان مطلوب" }, 400);
-      payload = { title: String(body.title), body: String(body.body || ""), url: String(body.url || "./") };
+      const u = String(body.url || "./");
+      if (!/^(\.\/|#|\/|https:\/\/)/.test(u)) return json({ error: "الرابط غير صالح" }, 400);
+      payload = { title: String(body.title).slice(0, 120), body: String(body.body || "").slice(0, 300), url: u.slice(0, 500) };
     }
     const { data: subs, error } = await q;
     if (error) return json({ error: error.message }, 500);

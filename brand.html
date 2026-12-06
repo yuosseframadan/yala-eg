@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0b0b"><title>لوحة البائع | yala-eg</title>
 <link rel="manifest" href="manifest-brand.json"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="panel.css">
 </head>
 <body><div class="w">
@@ -18,7 +18,7 @@
 <div id="panel" hidden>
   <div class="top card"><span><b id="bn"></b> <span class="mu" id="who"></span></span><span><button class="btn s sm" id="rf5">🔄 تحديث</button> <button class="btn s sm" id="out">تسجيل خروج</button></span></div>
   <div id="warn"></div>
-  <div class="card"><button class="btn" id="spo">➕ أوردر خاص</button> <span class="mu">سجّل أوردر لعميل من عندك وهينزل للطيارين</span></div>
+  <div class="card"><div class="row"><button class="btn" id="spo">➕ أوردر خاص</button><button class="btn s" id="openb">🟢 مفتوح الآن</button><button class="btn s" id="upgb">ترقية الباقة</button><button class="btn s" id="sndb">🔔 تفعيل إشعارات الأوردرات والصوت</button></div><div class="mu" id="upgs"></div></div>
   <div id="spv" hidden></div>
   <div id="main">
   <div id="pend"></div>
@@ -53,7 +53,7 @@ async function enter(u){
   $("pfw").innerHTML=PF.html(false);PF.bind();$("pf").onsubmit=saveP;$("p_cl").onclick=resetP;$("rpsel").innerHTML=monthSel();$("rp_go").onclick=renderRep;$("rp_pr").onclick=()=>printHtml(buildRep());
   const sn=snap.get("brand");if(sn&&sn.M&&sn.M.id===M.id){({PR,OI,PAY}=sn);renderAll()}
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});$("rf5").onclick=()=>{load();msg("جاري التحديث…")};
-  loadAreas();load()}
+  window.UPLOAD_FOLDER=M.id;renderOpen();sndUi();loadUpg();loadAreas();load()}
 $("go").onclick=async()=>{
   $("le").textContent="";if(!sb)return $("le").textContent="Supabase مش متصل";
   let id=$("em").value.trim();if(!id||!$("pw").value)return $("le").textContent="اكتب البريد/الهاتف والباسورد";
@@ -92,6 +92,7 @@ const itx=g=>g.it.map(i=>E(i.name)+" × "+i.qty).join("، ");
 function renderPend(){
   const n=groups().filter(g=>stageOf(g)==="open"&&!g.it[0].cancelled&&!cxlOf(g)&&!readyOf(g)&&!reqOf(g));
   $("pend").innerHTML=n.length?`<div class="card" style="border-color:var(--o)"><h3>🔔 طلبات جديدة تنتظر تجهيزك (${n.length})</h3>${n.map(g=>`<div class="irow">🔔 تم طلب <b>${itx(g)}</b> (أوردر #${g.id}) — هل تم البيع والتجهيز؟ <button class="btn sm" data-c="ready" data-oid="${g.id}" data-v="1">جاهز للتسليم ✅</button><button class="btn d sm" data-c="cxl" data-oid="${g.id}" data-v="1">لم يتم الأوردر ❌</button></div>`).join("")}</div>`:"";
+  if(sndOn()&&n.length)Snd.startRing();else Snd.stopRing();
   if(lastPend>=0&&n.length>lastPend){const t="🔔 طلب جديد وصلك";msg(t);if("Notification" in window&&Notification.permission==="granted")new Notification("yala-eg",{body:t})}
   lastPend=n.length}
 const STX={open:"قيد التجهيز ⏳",accepted:"طيار أخد الأوردر 🛵",picked:"مع الطيار في الطريق 🛵",delivered:"تم التسليم ✅ (محسوب في مبيعاتك)",cancelled:"ملغي ❌ (مش محسوب)"};
@@ -105,16 +106,17 @@ function renderOrders(){
       if(open&&!cx&&g.it[0].product_id)acts+=`<button class="btn d sm" data-b="oos" data-oid="${g.id}">الكمية منتهية</button>`;
       acts+=cx?`<span class="pill z">طلب الإلغاء بانتظار موافقة المالك</span><button class="btn s sm" data-c="cxl" data-oid="${g.id}" data-v="0">سحب طلب الإلغاء</button>`:`<button class="btn d sm" data-c="cxl" data-oid="${g.id}" data-v="1">لم يتم الأوردر ❌</button>`}
     return`<div class="ord"><div class="row"><b>#${g.id}</b><span class="pill ${st==="delivered"?"g2":st==="cancelled"?"z":""}">${STX[st]||st}</span><span class="mu">${new Date(g.it[0].created_at).toLocaleString("ar-EG")}</span></div>
-${g.it.map(i=>`<div class="irow"><div class="row"><span>🛒 ${E(i.name)} × ${i.qty} = ${fm(i.price*i.qty)} ج.م</span>${i.req_qty!=null?`<span class="pill z">طلب تعديل إلى ${i.req_qty} (بانتظار المالك)</span>`:""}${open&&!cx&&!i.cancelled&&i.product_id?`<button class="btn s sm" data-b="less" data-id="${i.id}" data-q="${i.qty}">تتوفر كمية أقل</button>`:""}</div></div>`).join("")}
+${g.it.map(i=>`<div class="irow"><div class="row"><span>🛒 ${E(i.name)} × ${i.qty} = ${fm(i.price*i.qty)} ج.م</span>${i.req_qty!=null?`<span class="pill z">طلب تعديل إلى ${i.req_qty} (بانتظار المالك)</span>`:""}${open&&!cx&&!i.cancelled&&i.product_id?`<button class="btn s sm" data-b="less" data-id="${i.id}" data-q="${i.qty}">تعديل / حذف</button>`:""}</div></div>`).join("")}
 <div class="row">${acts}</div></div>`}).join("")||'<div class="mu">مفيش أوردرات لسه</div>'}
 $("pend").onclick=$("ords").onclick=async ev=>{
   const b=ev.target.closest("[data-b]");
   if(b){
     if(b.dataset.b==="oos"){if(!confirm("هنبلّغ العميل إن الكمية خلصت وهيتلغى الأوردر وهيتصفّر مخزون المنتج. متأكد؟"))return;
       const r=await sb.rpc("merchant_out_of_stock",{p_oid:+b.dataset.oid});r.error?msg(r.error.message):(msg("تم إبلاغ العميل وإلغاء الأوردر"),load())}
-    else if(b.dataset.b==="less"){const q=+b.dataset.q,v=prompt("الكمية المتاحة عندك (أقل من "+q+"):");if(v==null)return;const n=parseInt(v,10);
-      if(!(n>=0&&n<q))return msg("اكتب رقم أقل من "+q);
-      const r=await sb.rpc("merchant_less_stock",{p_item:+b.dataset.id,p_avail:n});r.error?msg(r.error.message):(msg("تم إبلاغ العميل وبعتنا طلب التعديل للمالك"),load())}
+    else if(b.dataset.b==="less"){const q=+b.dataset.q,v=prompt("الكمية الجديدة (من 0 لحد "+(q-1)+"، اكتب 0 لو هتحذف المنتج):");if(v==null)return;const n=Number.parseInt(v,10);
+      if(!(n>=0&&n<q))return msg("اكتب رقم من 0 لحد "+(q-1));
+      const why=(prompt("سبب التعديل (إجباري، هيظهر للعميل والطيار):","نفدت الكمية")||"").trim();if(why.length<3)return msg("اكتب سبب التعديل");
+      const r=await sb.rpc("merchant_edit_item",{p_item:+b.dataset.id,p_qty:n,p_reason:why});r.error?msg(r.error.message):(msg(r.data&&r.data.cancelled?"اتلغى الأوردر لأنه مفيش بنود":"تم التعديل وتبلّغ العميل والطيار"),load())}
     return}
   Act.click(ev,sb,load,msg)};
 
@@ -162,7 +164,7 @@ $("dues_list").onclick=async ev=>{const b=ev.target.closest('[data-b="newcode"]'
   const r=await sb.rpc("merchant_refresh_code",{p_rider:+b.dataset.rid});r.error?msg(r.error.message):(msg("اتصدر كود جديد"),loadDues())};
 
 /* ===== أوردر خاص ===== */
-async function loadAreas(){try{const r=await sb.from("settings").select("value").eq("key","areas").maybeSingle();const l=r.data&&r.data.value&&r.data.value.list;if(Array.isArray(l)&&l.length)AREAS=l.map(String)}catch(x){}}
+async function loadAreas(){try{const r=await sb.from("cities").select("areas").eq("id",M.city_id).maybeSingle();const l=r.data&&r.data.areas;if(Array.isArray(l)&&l.length)AREAS=l.map(String)}catch(x){}}
 const spRow=()=>`<div class="row sprow"><input class="sn" placeholder="اسم المنتج" maxlength="100" style="flex:2"><input class="sq" type="number" min="1" max="99" value="1" title="الكمية" style="width:70px"><input class="sp" type="number" min="0" step="any" placeholder="السعر" title="سعر القطعة" style="width:90px"><button type="button" class="btn d sm sx">✕</button></div>`;
 const SPS={open:"مستني طيار",accepted:"طيار أخده",picked:"مع الطيار",delivered:"تم التسليم",cancelled:"ملغي"};
 function spSum(){let t=0;document.querySelectorAll("#sp_rows .sprow").forEach(r=>{t+=(+r.querySelector(".sq").value||0)*(+r.querySelector(".sp").value||0)});$("sp_sum").textContent="إجمالي المنتجات: "+fm(t)+" ج.م (التوصيل بيتضاف تلقائي)"}
@@ -194,9 +196,21 @@ async function submitSp(ev){
 async function loadSpList(){
   const r=await sb.rpc("merchant_special_orders");if(r.error||!$("sp_list"))return;SPL=r.data||[];
   $("sp_list").innerHTML=SPL.length?SPL.map(o=>`<div class="irow"><div class="row"><b>#${o.id}</b><span class="pill ${o.status==="delivered"?"g2":o.status==="cancelled"?"z":""}">${SPS[o.status]||o.status}</span><span class="mu">${new Date(o.created_at).toLocaleString("ar-EG")}</span></div>
-  <div>👤 ${E(o.name)} · ${E(o.phone)} · 📍 ${E(o.area)}</div><div>${o.items.map(i=>E(i.name)+" × "+i.qty+" ("+fm(i.price*i.qty)+")").join("، ")}</div>
+  <div>${o.items.map(i=>E(i.name)+" × "+i.qty+" ("+fm(i.price*i.qty)+")").join("، ")}</div>
   <div class="mu">الإجمالي ${fm(+o.total)} ج.م (شامل التوصيل ${fm(+o.shipping)})${o.rider?" · الطيار: "+E(o.rider):""}${o.pin?" · كود التسليم: <b dir=\"ltr\">"+E(o.pin)+"</b>":""}</div></div>`).join(""):'<div class="mu">لسه مسجلتش أوردرات خاصة</div>'}
 $("spo").onclick=openSp;
+
+
+/* ===== حالة المتجر، الترقية، الصوت ===== */
+const sndOn=()=>localStorage.getItem("sndOn")==="1";
+function sndUi(){$("sndb").textContent=sndOn()?"🔔 الصوت شغال":"🔔 تفعيل إشعارات الأوردرات والصوت"}
+$("sndb").onclick=async()=>{Snd.unlock();Snd.note();localStorage.setItem("sndOn","1");sndUi();if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission()};
+function renderOpen(){const b=$("openb"),o=!M||M.is_open!==false;b.textContent=o?"🟢 مفتوح الآن":"🔴 مغلق مؤقتاً";b.className="btn "+(o?"s":"d")}
+$("openb").onclick=()=>busy($("openb"),async()=>{const o=M.is_open!==false,r=await sb.rpc("merchant_set_open",{p_open:!o});if(r.error)return msg(r.error.message);M.is_open=!o;renderOpen();msg(!o?"المتجر مفتوح الآن":"المتجر مقفول: مفيش طلبات جديدة منه")});
+async function loadUpg(){const r=await sb.rpc("merchant_plan_requests"),pend=(r.data||[]).find(x=>x.status==="pending");$("upgs").textContent=pend?"طلب الترقية لباقة "+((PLANS[pend.plan]||{}).n||pend.plan)+" قيد المراجعة":"";$("upgb").disabled=!!pend}
+$("upgb").onclick=()=>{const keys=Object.keys(PLANS),opts=keys.filter((k,i)=>i>keys.indexOf(M.plan)&&k!=="p0");if(!opts.length)return msg("انت على أعلى باقة");
+  const pick=prompt("اختار الباقة (اكتب الرقم):\n"+opts.map((k,i)=>(i+1)+") "+PLANS[k].n+" — "+PLANS[k].fee+" ج/شهر — "+(PLANS[k].max===Infinity?"منتجات غير محدودة":PLANS[k].max+" منتج")+" — عمولة "+PLANS[k].rate*100+"%").join("\n")),i=Number.parseInt(pick,10)-1;
+  if(!(i>=0&&i<opts.length))return;sb.rpc("merchant_request_upgrade",{p_plan:opts[i]}).then(r=>{r.error?msg(r.error.message):(msg("اتبعت طلب الترقية للإدارة"),loadUpg())})};
 
 setInterval(()=>{if(M&&!document.hidden)load()},25000);
 init();
