@@ -11,8 +11,8 @@
 <h1>🛵 تطبيق الطيار · <b>yala-eg</b></h1><div id="m"></div>
 <div class="card" id="login" hidden>
   <h3>تسجيل دخول الطيار</h3>
-  <label>رقم الهاتف أو البريد الإلكتروني</label><input id="em" autocomplete="username" dir="ltr">
-  <label>كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
+  <label for="em">رقم الهاتف أو البريد الإلكتروني</label><input id="em" autocomplete="username" dir="ltr">
+  <label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
   <button class="btn" id="go">دخول</button><div class="err" id="le"></div>
 </div>
 <div id="panel" hidden>
@@ -21,7 +21,7 @@
   <div class="card"><button class="btn" id="sndb">🔔 تفعيل إشعارات الأوردرات والصوت</button></div><div id="inbox"></div><div id="mcash"></div><div id="payo"></div><div id="mine"></div><div id="av"></div><div id="tk"></div><div id="dn"></div>
 </div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script src="products.js"></script>
 <script>
 const $=id=>document.getElementById(id),sb=window.sb,E=esc;
@@ -38,7 +38,7 @@ async function enter(u){
   if(!data){await sb.auth.signOut();show(false);$("le").textContent="الحساب ده مش حساب طيار";return}
   if(!data.is_active){await sb.auth.signOut();show(false);$("le").textContent="حسابك موقوف، كلّم الإدارة";return}
   R=data;show(true);loadCity();$("rn").textContent=R.name;$("rt").textContent=R.merchant_id?"(طيار محل)":"(طيار عام)";
-  if("Notification" in window&&Notification.permission==="default")Notification.requestPermission();
+  pushAsk();
   const sn=snap.get("rider");if(sn&&sn.id===R.id){OS=sn.OS||[];SUM=sn.SUM;render()}
   load();document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});$("rf5").onclick=()=>{load();msg("جاري التحديث…")};tick=setInterval(timers,1000)}
 $("go").onclick=async()=>{
@@ -101,7 +101,7 @@ function render(){
   if(sndOn()&&!busy&&avAll.length)Snd.startRing();else Snd.stopRing();
   $("tk").innerHTML=tk.length?`<div class="card"><h3>🔒 أوردرات اتاخدت</h3>${tk.map(o=>`<div class="irow">أوردر #${o.id} — <span class="pill z">تم أخذه</span></div>`).join("")}</div>`:"";
   $("dn").innerHTML=`<div class="card"><h3>✔ تم تسليمها (${dn.length})</h3>${dn.map(o=>card(o,busy)).join("")||'<div class="mu">مفيش</div>'}</div>`;timers()}
-function timers(){document.querySelectorAll("[data-t]").forEach(x=>{const t=x.dataset.t;if(!t||t==="null")return;const s=Math.max(0,(Date.now()-new Date(t))/1e3|0);x.textContent=String(s/3600|0).padStart(2,"0")+":"+String(s%3600/60|0).padStart(2,"0")+":"+String(s%60).padStart(2,"0")})}
+function timers(){document.querySelectorAll("[data-t]").forEach(x=>{const t=x.dataset.t;if(!t||t==="null")return;const s=Math.max(0,Math.trunc((Date.now()-new Date(t))/1e3));x.textContent=String(Math.trunc(s/3600)).padStart(2,"0")+":"+String(Math.trunc(s%3600/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")})}
 document.addEventListener("change",ev=>{if(ev.target.id==="af"){AF=ev.target.value;render()}});
 document.addEventListener("click",async ev=>{
   const rl=ev.target.closest("[data-rel]");
@@ -122,14 +122,14 @@ document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-s]");if(!b)return;if(b.dataset.s==="accept")Snd.stopRing();
   const args={p_id:+b.dataset.id,p_step:b.dataset.s};
   if(b.dataset.s==="deliver"){const i=document.querySelector('[data-pin="'+b.dataset.id+'"]'),v=i?i.value.trim():"";if(!/^\d{5}$/.test(v))return msg("اكتب كود التسليم (5 أرقام) اللي مع العميل");args.p_pin=v}
-  if(b.dataset.s==="pick"){const a=document.querySelector('[data-amt="'+b.dataset.id+'"]');if(a){const v=parseFloat(String(a.value).replace(",","."));if(!(v>0))return msg("اكتب تمن المنتجات اللي اشتريتها");args.p_amount=v}}
+  if(b.dataset.s==="pick"){const a=document.querySelector('[data-amt="'+b.dataset.id+'"]');if(a){const v=Number.parseFloat(String(a.value).replace(",","."));if(!(v>0))return msg("اكتب تمن المنتجات اللي اشتريتها");args.p_amount=v}}
   return busy(b,async()=>{
     const{data,error}=await sb.rpc("rider_step",args);
     if(error)msg(error.message);else if(data&&data.ok===false)msg(data.err||"حالة الأوردر اتغيرت. حدّث الصفحة");
     load()})});
 const sndOn=()=>localStorage.getItem("sndOn")==="1";
 function sndUi(){$("sndb").textContent=sndOn()?"🔔 الصوت شغال":"🔔 تفعيل إشعارات الأوردرات والصوت"}
-$("sndb").onclick=async()=>{Snd.unlock();Snd.note();localStorage.setItem("sndOn","1");sndUi();if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission()};
+$("sndb").onclick=async()=>{Snd.unlock();Snd.note();localStorage.setItem("sndOn","1");sndUi();if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission();pushReg()};
 sndUi();
 setInterval(()=>{if(R&&!document.hidden)load()},25000);
 init();

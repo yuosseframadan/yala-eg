@@ -1493,3 +1493,692 @@ drop trigger if exists merchants_info_t on public.merchants;
 create trigger merchants_info_t after update of name, phone, city_id on public.merchants for each row
   when (old.name is distinct from new.name or old.phone is distinct from new.phone or old.city_id is distinct from new.city_id)
   execute function public.merchant_sync_info();
+
+-- =====================================================================
+-- تحصين مالي وأداء (ديسمبر 2026)
+-- كل التعديلات دي آمنة لو اتشغّلت أكتر من مرة.
+-- =====================================================================
+-- (1) إلغاء الأوردر مرة واحدة بس، وإرجاع المخزون مرة واحدة بس حتى لو الطلب اتنفّذ مرتين في نفس اللحظة
+CREATE OR REPLACE FUNCTION public.cancel_core(p_oid bigint, p_restock boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform 1 from public.shop_orders where id=p_oid and status<>'cancelled' for update;
+  if not found then return; end if;
+  if p_restock then
+    update public.products p set stock=p.stock+i.qty from public.shop_order_items i where i.order_id=p_oid and i.product_id=p.id and not i.cancelled;
+  end if;
+  update public.shop_order_items set cancelled=true, cancelled_at=now(), req_qty=null, ready=false, cxl=false, stage='cancelled' where order_id=p_oid and not cancelled;
+  update public.shop_orders set status='cancelled', cancel_req=false, cancelled_at=now(), rider_id=null, rider_status='cancelled' where id=p_oid;
+end $function$;
+CREATE OR REPLACE FUNCTION public.expire_stale_orders()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare r record; n int:=0; h int:=least(greatest(public.cfg_num('rules','expire_hours',12),1),720)::int;
+begin
+  for r in select o.id from public.shop_orders o where o.status='new' and o.rider_status='open' and o.created_at<now()-make_interval(hours=>h)
+           and (o.kind='special' or not public.order_ready(o.id)) order by o.created_at limit 50 for update of o skip locked
+  loop perform public.cancel_core(r.id, true); n:=n+1; end loop;
+  if random()<0.01 then perform public.cleanup_old(); end if;
+  return n;
+end $function$;
+CREATE OR REPLACE FUNCTION public.resolve_cancel(p_oid bigint, p_approve boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  if p_approve then
+    if exists(select 1 from public.shop_orders where id=p_oid and rider_status='delivered') then raise exception 'الأوردر اتسلّم للعميل، مينفعش يتلغى'; end if;
+    perform public.cancel_core(p_oid, true);
+  else update public.shop_orders set cancel_req=false where id=p_oid; update public.shop_order_items set cxl=false where order_id=p_oid; end if;
+end $function$;
+CREATE OR REPLACE FUNCTION public.adjust_item(p_id bigint, p_qty integer, p_price numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare it public.shop_order_items; o public.shop_orders; d int;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  select * into it from public.shop_order_items where id=p_id;
+  if it.id is null then raise exception 'الصنف مش موجود'; end if;
+  select * into o from public.shop_orders where id=it.order_id for update;
+  select * into it from public.shop_order_items where id=p_id for update;
+  if it.id is null then raise exception 'الصنف مش موجود'; end if;
+  if o.status='cancelled' or o.rider_status<>'open' then raise exception 'الأوردر مع طيار أو اتسلم أو ملغي'; end if;
+  if p_qty is null or p_qty<0 or p_qty>it.qty then raise exception 'الكمية لازم تكون من 0 لحد %', it.qty; end if;
+  if p_price is null or p_price<0 then raise exception 'سعر غير صالح'; end if;
+  d:=it.qty-p_qty;
+  if d>0 and it.product_id is not null then update public.products set stock=stock+d where id=it.product_id; end if;
+  if p_qty=0 then delete from public.shop_order_items where id=p_id;
+  else update public.shop_order_items set qty=p_qty, price=p_price, req_qty=null where id=p_id; end if;
+  if not exists(select 1 from public.shop_order_items where order_id=it.order_id) then perform public.cancel_core(it.order_id,false); else perform public.recalc_order(it.order_id); end if;
+end $function$;
+CREATE OR REPLACE FUNCTION public.resolve_item_change(p_id bigint, p_approve boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare it public.shop_order_items; o public.shop_orders; d int;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  select * into it from public.shop_order_items where id=p_id;
+  if it.id is null then return; end if;
+  select * into o from public.shop_orders where id=it.order_id for update;
+  select * into it from public.shop_order_items where id=p_id for update;
+  if it.id is null or it.req_qty is null then return; end if;
+  if o.rider_status<>'open' or o.status='cancelled' then raise exception 'الأوردر مع طيار أو ملغي'; end if;
+  if not p_approve then update public.shop_order_items set req_qty=null where id=p_id; return; end if;
+  d:=it.qty-it.req_qty;
+  if d>0 and it.product_id is not null then update public.products set stock=stock+d where id=it.product_id; end if;
+  if it.req_qty=0 then delete from public.shop_order_items where id=p_id; else update public.shop_order_items set qty=it.req_qty, req_qty=null where id=p_id; end if;
+  if not exists(select 1 from public.shop_order_items where order_id=it.order_id) then perform public.cancel_core(it.order_id,false); else perform public.recalc_order(it.order_id); end if;
+end $function$;
+CREATE OR REPLACE FUNCTION public.merchant_edit_item(p_item bigint, p_qty integer, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare mid bigint:=public.my_mid(); it public.shop_order_items; o public.shop_orders; why text:=btrim(regexp_replace(left(coalesce(p_reason,''),200),'[<>]','','g')); bn text; remaining int; sub numeric;
+  fmin numeric:=greatest(public.cfg_num('rules','free_min',250),0); txt text; tot numeric;
+begin
+  if mid is null then raise exception 'مش حساب بائع'; end if;
+  if length(why)<3 then raise exception 'اكتب سبب التعديل'; end if;
+  select * into it from public.shop_order_items where id=p_item;
+  if it.id is null then raise exception 'الصنف مش موجود'; end if;
+  if it.merchant_id is distinct from mid then raise exception 'مش مصرح'; end if;
+  select * into o from public.shop_orders where id=it.order_id for update;
+  select * into it from public.shop_order_items where id=p_item for update;
+  if it.id is null then raise exception 'الصنف مش موجود'; end if;
+  if o.status='cancelled' or o.rider_status<>'open' then raise exception 'مينفعش تعدّل الأوردر بعد ما الطيار يأخده أو لو اتلغى'; end if;
+  if exists(select 1 from public.shop_order_items where order_id=o.id and merchant_id=mid and ready and not cancelled) then raise exception 'الأوردر اتحدد جاهز، مينفعش التعديل'; end if;
+  if it.cancelled then raise exception 'الصنف ده اتشال قبل كده'; end if;
+  if p_qty is null or p_qty<0 or p_qty>=it.qty then raise exception 'الكمية الجديدة لازم تكون من 0 لحد %', it.qty-1; end if;
+  select name into bn from public.merchants where id=mid;
+  if p_qty=0 then
+    update public.shop_order_items set cancelled=true, cancelled_at=now(), ready=false, req_qty=null, stage='cancelled' where id=p_item;
+    if it.product_id is not null then update public.products set stock=0 where id=it.product_id; end if;
+    txt:='تم حذف "'||it.name||'" (كان × '||it.qty||')';
+  else
+    update public.shop_order_items set qty=p_qty, req_qty=null where id=p_item;
+    txt:='تم تعديل "'||it.name||'" من '||it.qty||' إلى '||p_qty;
+  end if;
+  select count(*) into remaining from public.shop_order_items where order_id=o.id and not cancelled;
+  if remaining=0 then
+    perform public.cancel_core(o.id,false);
+    update public.shop_orders set cancelled_by='merchant_edit' where id=o.id;
+    insert into public.order_notices(order_id,kind,body) values(o.id,'edited','المحل ('||coalesce(bn,'')||') عدّل طلبك #'||o.id||': '||txt||'. السبب: '||why||'. اتلغى الأوردر لأن مفيش بنود متاحة.');
+    return jsonb_build_object('ok',true,'cancelled',true);
+  end if;
+  perform public.recalc_order(o.id);
+  select coalesce(sum(price*qty),0) into sub from public.shop_order_items where order_id=o.id and not cancelled;
+  if o.free_delivery and sub<fmin then
+    update public.shop_orders set shipping=coalesce(orig_shipping,shipping), free_delivery=false where id=o.id;
+    if o.user_id is not null then update public.profiles set free_deliveries=free_deliveries+1 where id=o.user_id; end if;
+    perform public.recalc_order(o.id);
+    txt:=txt||' (والتوصيل المجاني اتلغى لأن الإجمالي نزل عن '||fmin||' جنيه ورجعتلك التوصيلة المجانية)';
+  end if;
+  select total into tot from public.shop_orders where id=o.id;
+  insert into public.order_notices(order_id,kind,body) values(o.id,'edited','المحل ('||coalesce(bn,'')||') عدّل طلبك #'||o.id||': '||txt||'. السبب: '||why||'. الإجمالي الجديد: '||tot||' ج.م.');
+  return jsonb_build_object('ok',true,'cancelled',false,'total',tot);
+end $function$;
+CREATE OR REPLACE FUNCTION public.admin_rider_collect(p_rider bigint, p_amount numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare l numeric;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  perform 1 from public.riders where id=p_rider for update;
+  l:=(public.rider_balance(p_rider)->>'left')::numeric;
+  if l<=0 then raise exception 'مفيش مبلغ مستحق على الطيار للمنصة'; end if;
+  if p_amount is null or p_amount<=0 or p_amount>l+0.01 then raise exception 'المبلغ لازم يكون من 0 لحد % جنيه', round(l,2); end if;
+  insert into public.rider_payments(rider_id,amount,note,status) values(p_rider,round(p_amount,2),'تأكيد استلام الحساب الأسبوعي','done');
+end $function$;
+CREATE OR REPLACE FUNCTION public.admin_rider_payout(p_rider bigint, p_amount numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare l numeric; pend numeric;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  perform 1 from public.riders where id=p_rider for update;
+  l:=(public.rider_balance(p_rider)->>'left')::numeric; pend:=(public.rider_balance(p_rider)->>'pending_payout')::numeric;
+  if l>=0 then raise exception 'مفيش مبلغ مستحق للطيار عند المنصة'; end if;
+  if p_amount is null or p_amount<=0 or p_amount>(-l-pend)+0.01 then raise exception 'المبلغ لازم يكون من 0 لحد % جنيه', round(-l-pend,2); end if;
+  insert into public.rider_payments(rider_id,amount,note,status) values(p_rider,-round(p_amount,2),'دفع للطيار (في انتظار تأكيد الاستلام)','pending');
+end $function$;
+CREATE OR REPLACE FUNCTION public.rider_step(p_id bigint, p_step text, p_pin text DEFAULT NULL::text, p_amount numeric DEFAULT NULL::numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare r public.riders; ord public.shop_orders; n int; bal jsonb; cap numeric:=public.cfg_num('rules','rider_cap',450); maxo numeric:=least(greatest(public.cfg_num('rules','max_order',600),50),1000000);
+begin
+  select * into r from public.riders where user_id=auth.uid() and is_active;
+  if r.id is null then raise exception 'مش حساب طيار'; end if;
+  if p_step='accept' then
+    perform public.hit('racc:'||r.id::text,30,interval '1 minute');
+    perform 1 from public.riders where id=r.id for update;
+    if exists(select 1 from public.shop_orders where rider_id=r.id and rider_status in ('accepted','picked')) then raise exception 'سلّم أوردرك الحالي الأول'; end if;
+    bal:=public.rider_balance(r.id);
+    if cap>0 and (bal->>'left')::numeric>=cap then raise exception 'سدّد مستحقات المنصة الأول. المتبقي عليك % ج.م', round((bal->>'left')::numeric,2); end if;
+    update public.shop_orders o set rider_id=r.id, accepted_at=now(), rider_status='accepted'
+     where o.id=p_id and o.rider_id is null and o.rider_status='open' and o.status<>'cancelled' and public.order_ready(o.id)
+       and (r.city_id is null or o.city_id is null or o.city_id=r.city_id)
+       and not coalesce(o.released_rider=r.id and o.released_at>now()-interval '10 minutes',false)
+       and (r.merchant_id is null or not exists(select 1 from public.shop_order_items i where i.order_id=o.id and i.merchant_id is distinct from r.merchant_id));
+    get diagnostics n = row_count;
+    if n>0 then update public.shop_order_items set stage='accepted' where order_id=p_id; return jsonb_build_object('ok',true); end if;
+    return jsonb_build_object('ok',false,'err','الأوردر اتاخد من طيار تاني أو مش متاح ليك دلوقتي');
+  elsif p_step='show_phone' then
+    select * into ord from public.shop_orders where id=p_id and rider_id=r.id and rider_status='accepted' and status<>'cancelled' and kind='special' for update;
+    if ord.id is null then return jsonb_build_object('ok',false,'err','حالة الأوردر اتغيرت، حدّث الصفحة'); end if;
+    update public.shop_orders set phone_shown_at=coalesce(phone_shown_at,now()) where id=p_id;
+    return jsonb_build_object('ok',true,'phone',ord.phone,'name',ord.name);
+  elsif p_step='confirm' then
+    update public.shop_orders set confirmed_at=now() where id=p_id and rider_id=r.id and rider_status='accepted' and status<>'cancelled' and kind='special' and confirmed_at is null;
+    get diagnostics n = row_count;
+    if n>0 then return jsonb_build_object('ok',true); end if;
+    return jsonb_build_object('ok',false,'err','مينفعش التأكيد دلوقتي');
+  elsif p_step='pick' then
+    select * into ord from public.shop_orders where id=p_id and rider_id=r.id and rider_status='accepted' and status<>'cancelled' for update;
+    if ord.id is null then return jsonb_build_object('ok',false,'err','حالة الأوردر اتغيرت، حدّث الصفحة'); end if;
+    if ord.accepted_at>now()-interval '45 seconds' then return jsonb_build_object('ok',false,'err','استنى شوية لحد ما تستلم الأوردر'); end if;
+    if ord.kind='special' then
+      if ord.confirmed_at is null then return jsonb_build_object('ok',false,'err','أكّد الأوردر مع العميل بالمكالمة الأول'); end if;
+      if p_amount is null or p_amount<=0 or p_amount>1000000 then return jsonb_build_object('ok',false,'err','اكتب تمن المنتجات اللي اشتريتها'); end if;
+      if p_amount+ord.shipping>maxo then return jsonb_build_object('ok',false,'err','أقصى قيمة للأوردر '||maxo||' جنيه. كلّم الإدارة'); end if;
+      update public.shop_orders set special_cost=round(p_amount,2), total=round(p_amount,2)+shipping, picked_at=now(), rider_status='picked' where id=p_id;
+    else
+      update public.shop_orders set picked_at=now(), rider_status='picked' where id=p_id;
+    end if;
+    update public.shop_order_items set stage='picked' where order_id=p_id;
+    return jsonb_build_object('ok',true);
+  elsif p_step='deliver' then
+    select * into ord from public.shop_orders where id=p_id and rider_id=r.id and rider_status='picked' and status<>'cancelled' for update;
+    if ord.id is null then return jsonb_build_object('ok',false,'err','حالة الأوردر اتغيرت، حدّث الصفحة'); end if;
+    if ord.picked_at>now()-interval '90 seconds' then return jsonb_build_object('ok',false,'err','لسه بدري على التسليم'); end if;
+    if ord.pin is not null then
+      if ord.pin_tries>=5 then return jsonb_build_object('ok',false,'err','الكود اتقفل بعد 5 محاولات غلط، كلّم الإدارة'); end if;
+      if btrim(coalesce(p_pin,''))<>ord.pin then
+        update public.shop_orders set pin_tries=pin_tries+1 where id=p_id;
+        return jsonb_build_object('ok',false,'err','كود التسليم غلط. متبقي '||greatest(4-ord.pin_tries,0)||' محاولات');
+      end if;
+    end if;
+    update public.shop_orders set delivered_at=now(), rider_status='delivered', cancel_req=false where id=p_id;
+    update public.shop_order_items set stage='delivered', delivered=true, delivered_at=now(), cxl=false where order_id=p_id;
+    perform public.award_points(p_id); perform public.issue_codes(p_id,r.id);
+    return jsonb_build_object('ok',true);
+  end if;
+  raise exception 'خطوة غير معروفة';
+end $function$;
+-- (6) place_order: قفل المنتجات بترتيب ثابت عشان طلبين في نفس اللحظة ميعملوش deadlock
+CREATE OR REPLACE FUNCTION public.place_order(p_area text, p_address text, p_note text, p_items jsonb, p_use_free boolean DEFAULT false, p_device text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare pr public.profiles; it jsonb; p public.products; q int; key bigint; idx int; oid bigint; ship numeric; pin text; gid text; dev text:=public.clean_device(p_device);
+  mids bigint[]:='{}'; oids bigint[]:='{}'; ships numeric[]:='{}'; tots numeric[]:='{}'; frees boolean[]:='{}'; i int; res jsonb; free_left int; fmin numeric; paid numeric;
+  ar text:=btrim(coalesce(p_area,'')); ad text:=btrim(regexp_replace(left(coalesce(p_address,''),300),'[<>]','','g')); nt text:=btrim(regexp_replace(left(coalesce(p_note,''),300),'[<>]','','g'));
+  maxq int:=least(greatest(public.cfg_num('rules','max_qty',20),1),1000)::int; maxp int:=least(greatest(public.cfg_num('rules','max_pending',5),1),100)::int;
+  maxo numeric:=least(greatest(public.cfg_num('rules','max_order',600),50),1000000);
+begin
+  pr:=public.order_gate(dev);
+  perform public.require_open();
+  perform public.hit('place:'||pr.id::text,least(greatest(public.cfg_num('rules','place_per_min',4),1),1000)::int,interval '1 minute');
+  perform public.expire_stale_orders();
+  if not public.area_ok(pr.city_id,ar) then raise exception 'اختار المنطقة من القايمة'; end if;
+  if length(ad)<5 then raise exception 'اكتب العنوان بالتفصيل'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 or jsonb_array_length(p_items)>30 then raise exception 'سلة غير صالحة'; end if;
+  if (select count(*) from public.shop_orders where user_id=pr.id and created_at>now()-interval '1 hour')>=10 then raise exception 'طلبات كتير في وقت قصير'; end if;
+  if (select count(*) from public.shop_orders where user_id=pr.id and status='new' and rider_status='open')>=maxp then raise exception 'عندك طلبات لسه بتتجهز، استنى لحد ما تتأكد'; end if;
+  if (select count(*) from public.shop_orders where created_at>now()-interval '10 minutes')>=100 then raise exception 'الموقع مشغول دلوقتي، جرّب بعد دقايق'; end if;
+  select free_deliveries into free_left from public.profiles where id=pr.id for update;
+  fmin:=greatest(public.cfg_num('rules','free_min',250),0);
+  pin:=lpad((floor(random()*100000))::int::text,5,'0'); gid:=md5(random()::text||clock_timestamp()::text);
+  for it in select e.value from jsonb_array_elements(p_items) e order by case when (e.value->>'id') ~ '^[0-9]{1,15}$' then (e.value->>'id')::bigint end loop
+    select * into p from public.products where id=(it->>'id')::bigint for update;
+    if p.id is null or not public.merchant_visible(p.merchant_id) then continue; end if;
+    if p.merchant_id is not null and not p.m_open then raise exception 'المتجر "%" مغلق حالياً', p.merchant_name; end if;
+    if p.city_id is not null and p.city_id is distinct from pr.city_id then raise exception 'المنتج "%" مش متاح في مدينتك', p.name; end if;
+    q:=coalesce((it->>'qty')::int,1);
+    if q<1 or q>maxq then raise exception 'أقصى كمية للصنف الواحد %', maxq; end if;
+    if coalesce(p.stock,0)<q then raise exception 'الكمية المتاحة من "%" غير كافية (المتاح %)', p.name, coalesce(p.stock,0); end if;
+    key:=coalesce(p.merchant_id,0); idx:=array_position(mids,key);
+    if idx is null then
+      if coalesce(array_length(mids,1),0)>=6 then raise exception 'أقصى عدد محلات في الطلب الواحد 6'; end if;
+      ship:=public.ship_quote(pr.phone,p.merchant_id,pr.city_id);
+      insert into public.shop_orders(name,phone,address,area,note,shipping,orig_shipping,pin,grp,user_id,kind,device_hash,city_id) values(pr.full_name,pr.phone,ad,ar,nt,ship,ship,pin,gid,pr.id,'shop',dev,pr.city_id) returning id into oid;
+      mids:=mids||key; oids:=oids||oid; ships:=ships||ship; tots:=tots||0::numeric; frees:=frees||false; idx:=array_length(mids,1);
+    end if;
+    update public.products set stock=stock-q where id=p.id;
+    insert into public.shop_order_items(order_id,product_id,merchant_id,name,price,qty) values(oids[idx],p.id,p.merchant_id,p.name,p.price,q);
+    tots[idx]:=tots[idx]+p.price*q;
+  end loop;
+  if coalesce(array_length(oids,1),0)=0 then raise exception 'مفيش منتجات صالحة'; end if;
+  for i in 1..array_length(oids,1) loop
+    if coalesce(p_use_free,false) and free_left>0 and tots[i]>=fmin then frees[i]:=true; free_left:=free_left-1; end if;
+    paid:=case when frees[i] then 0 else ships[i] end;
+    if tots[i]+paid>maxo then raise exception 'أقصى قيمة للأوردر الواحد % جنيه. قسّم طلبك على أكتر من أوردر', maxo; end if;
+    update public.shop_orders set total=tots[i]+paid, shipping=paid, free_delivery=frees[i] where id=oids[i];
+  end loop;
+  if coalesce(p_use_free,false) then update public.profiles set free_deliveries=free_left where id=pr.id; end if;
+  perform public.check_active(pr.id);
+  select jsonb_build_object('orders',(select jsonb_agg(jsonb_build_object('id',oids[g],'merchant_id',nullif(mids[g],0),'ship',case when frees[g] then 0 else ships[g] end,'free',frees[g],'total',tots[g]+case when frees[g] then 0 else ships[g] end) order by g) from generate_series(1,array_length(oids,1)) g),
+    'pin',pin,'ship',(select sum(case when frees[g] then 0 else ships[g] end) from generate_series(1,array_length(oids,1)) g),
+    'total',(select sum(tots[g]+case when frees[g] then 0 else ships[g] end) from generate_series(1,array_length(oids,1)) g)) into res;
+  return res;
+end $function$;
+-- (7) تتبع الأوردر والتقييم من غير تسجيل دخول: حد للمحاولات (بيمنع تخمين أرقام الموبايل)
+create or replace function public.track_order(p_id bigint default null, p_phone text default null) returns jsonb language plpgsql volatile security definer set search_path=public as $$
+declare ph text:=public.norm_phone(p_phone);
+begin
+  perform public.hit('trk:'||coalesce(nullif(public.client_ip(),''),'x'),40,interval '1 minute');
+  if p_id is null or length(ph)<10 then return '[]'::jsonb; end if;
+  perform public.hit('trko:'||p_id::text,30,interval '1 hour');
+  return coalesce((select jsonb_agg(public.order_card(o.id)) from public.shop_orders o where o.id=p_id and public.norm_phone(o.phone)=ph),'[]'::jsonb);
+end $$;
+CREATE OR REPLACE FUNCTION public.rate_order(p_id bigint, p_phone text, p_rider integer, p_shop integer DEFAULT NULL::integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare o public.shop_orders; mid bigint;
+begin
+  perform public.hit('rate:'||coalesce(nullif(public.client_ip(),''),'x'),20,interval '10 minutes');
+  perform public.hit('rato:'||coalesce(p_id,0)::text,10,interval '1 hour');
+  select * into o from public.shop_orders where id=p_id;
+  if o.id is null or public.norm_phone(o.phone)<>public.norm_phone(p_phone) then raise exception 'بيانات الأوردر غير صحيحة'; end if;
+  if o.rider_status<>'delivered' then raise exception 'الأوردر لسه متسلمش'; end if;
+  if o.rated then raise exception 'الأوردر اتقيّم قبل كده'; end if;
+  if not (coalesce(p_rider,0) between 1 and 5 or coalesce(p_shop,0) between 1 and 5) then raise exception 'اختار تقييم بالنجوم'; end if;
+  if o.rider_id is not null and p_rider between 1 and 5 then insert into public.rider_reviews(order_id,rider_id,stars) values(p_id,o.rider_id,p_rider) on conflict (order_id) do nothing; end if;
+  if o.kind='shop' and p_shop between 1 and 5 then
+    select merchant_id into mid from public.shop_order_items where order_id=p_id and merchant_id is not null limit 1;
+    insert into public.shop_reviews(order_id,merchant_id,stars) values(p_id,mid,p_shop) on conflict (order_id) do nothing;
+    insert into public.product_reviews(product_id,order_id,stars) select product_id,p_id,p_shop from public.shop_order_items where order_id=p_id and product_id is not null and not cancelled on conflict (order_id,product_id) do nothing;
+  end if;
+  update public.shop_orders set rated=true where id=p_id;
+end $function$;
+
+-- (8) فهارس: من غيرها كل شاشة بتعمل مسح كامل للجداول لما الطلبات تكتر
+create index if not exists items_order_idx on public.shop_order_items(order_id);
+create index if not exists items_merchant_idx on public.shop_order_items(merchant_id) where merchant_id is not null;
+create index if not exists items_product_idx on public.shop_order_items(product_id) where product_id is not null;
+create index if not exists orders_rider_idx on public.shop_orders(rider_id, rider_status) where rider_id is not null;
+create index if not exists orders_open_idx on public.shop_orders(created_at) where status='new' and rider_status='open';
+create index if not exists orders_status_idx on public.shop_orders(status, rider_status);
+create index if not exists orders_phone_idx on public.shop_orders(public.norm_phone(phone));
+create index if not exists orders_created_idx on public.shop_orders(created_at desc);
+create index if not exists products_merchant_idx on public.products(merchant_id);
+create index if not exists products_created_idx on public.products(created_at desc);
+create index if not exists products_offer_idx on public.products(offer_end) where offer_end is not null;
+create index if not exists products_cat_idx on public.products(cat);
+create index if not exists rpay_rider_idx on public.rider_payments(rider_id);
+create index if not exists onot_order_idx on public.order_notices(order_id);
+create index if not exists preview_product_idx on public.product_reviews(product_id);
+create index if not exists spay_merchant_idx on public.shop_payments(merchant_id);
+
+-- (9) إحصائيات المنتجات (مبيعات وتقييم) محفوظة جاهزة بدل ما كل زيارة تحسبها من كل الأوردرات
+create table if not exists public.product_stats (product_id bigint primary key, sold int not null default 0, r_avg numeric(3,1), r_cnt int not null default 0);
+alter table public.product_stats enable row level security;
+drop policy if exists ps_sel on public.product_stats;
+create policy ps_sel on public.product_stats for select to anon, authenticated using (true);
+create or replace function public.refresh_product_sold(pid bigint) returns void language sql security definer set search_path=public as $$
+  insert into public.product_stats(product_id,sold)
+  values(pid, coalesce((select sum(qty) from public.shop_order_items where product_id=pid and delivered and not cancelled),0))
+  on conflict (product_id) do update set sold=excluded.sold $$;
+create or replace function public.items_stats_t() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.product_id is not null then perform public.refresh_product_sold(new.product_id); end if;
+  return new;
+end $$;
+drop trigger if exists items_stats_trg on public.shop_order_items;
+create trigger items_stats_trg after update on public.shop_order_items for each row
+  when (old.delivered is distinct from new.delivered or old.cancelled is distinct from new.cancelled or old.qty is distinct from new.qty)
+  execute function public.items_stats_t();
+create or replace function public.reviews_stats_t() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  insert into public.product_stats(product_id,r_avg,r_cnt)
+  select new.product_id, round(avg(stars)::numeric,1), count(*) from public.product_reviews where product_id=new.product_id
+  on conflict (product_id) do update set r_avg=excluded.r_avg, r_cnt=excluded.r_cnt;
+  return new;
+end $$;
+drop trigger if exists reviews_stats_trg on public.product_reviews;
+create trigger reviews_stats_trg after insert on public.product_reviews for each row execute function public.reviews_stats_t();
+revoke execute on function public.refresh_product_sold(bigint), public.items_stats_t(), public.reviews_stats_t() from public, anon, authenticated;
+-- تعبئة أولية من البيانات الموجودة
+insert into public.product_stats(product_id,sold)
+  select product_id, sum(qty) from public.shop_order_items where delivered and not cancelled and product_id is not null group by product_id
+  on conflict (product_id) do update set sold=excluded.sold;
+insert into public.product_stats(product_id,r_avg,r_cnt)
+  select product_id, round(avg(stars)::numeric,1), count(*) from public.product_reviews group by product_id
+  on conflict (product_id) do update set r_avg=excluded.r_avg, r_cnt=excluded.r_cnt;
+
+-- (10) جلب المنتجات بصفحات (10 كل مرة) من غير تحميل الكتالوج كله ولا الوصف والصور الإضافية
+-- p_sort: null (الافتراضي) | cheap | exp | off | best (الأكثر مبيعاً) | new (آخر 14 يوم) | offers (العروض الجارية)
+drop function if exists public.list_products(bigint,text,text,numeric,numeric,text,bigint[],int,int);
+create or replace function public.list_products(
+  p_city bigint default null, p_q text default null, p_cat text default null,
+  p_min numeric default null, p_max numeric default null, p_sort text default null,
+  p_ids bigint[] default null, p_limit int default 11, p_offset int default 0, p_mid bigint default null)
+returns table(id bigint, name text, price numeric, old_price numeric, stock int, cat text, seller text, merchant_name text, image_url text,
+  offer_end timestamptz, merchant_id bigint, merchant_phone text, created_at timestamptz, city_id bigint, m_open boolean, m_plan text, sold int, r_avg numeric, r_cnt int)
+language sql stable security definer set search_path=public as $$
+  with t as (select array_remove(string_to_array(public.norm_ar(btrim(left(coalesce(p_q,''),100))),' '),'') as terms)
+  select p.id, p.name, p.price, p.old_price, p.stock, p.cat, p.seller, p.merchant_name, p.image_url, p.offer_end, p.merchant_id, p.merchant_phone, p.created_at, p.city_id,
+         p.m_open, p.m_plan, coalesce(s.sold,0), s.r_avg, coalesce(s.r_cnt,0)
+  from public.products p left join public.product_stats s on s.product_id=p.id, t
+  where (public.merchant_visible(p.merchant_id) or public.is_admin() or p.merchant_id = public.my_mid())
+    and (p_city is null or p.city_id is null or p.city_id=p_city)
+    and (p_ids is null or p.id = any(p_ids))
+    and (p_mid is null or p.merchant_id=p_mid)
+    and (coalesce(p_cat,'')='' or p.cat=p_cat)
+    and (p_min is null or p.price>=p_min) and (p_max is null or p.price<=p_max)
+    and (cardinality(t.terms)=0 or not exists(select 1 from unnest(t.terms) x where coalesce(p.search,'') not like '%'||replace(replace(replace(x,'\','\\'),'%','\%'),'_','\_')||'%'))
+    and (p_sort is distinct from 'offers' or p.offer_end>now())
+    and (p_sort is distinct from 'best' or coalesce(s.sold,0)>0)
+    and (p_sort is distinct from 'new' or p.created_at>now()-interval '14 days')
+  order by
+    (p.stock is not null and p.stock<=0),
+    (p.m_open is false),
+    case when p_sort is null and cardinality(t.terms)=0 and p.m_plan in ('p1','p2','p3','p4') and p.m_open is not false then 0 else 1 end,
+    case when cardinality(t.terms)>0 then -((select count(*) from unnest(t.terms) x where public.norm_ar(p.name) like '%'||x||'%')*3
+        + (select count(*) from unnest(t.terms) x where public.norm_ar(coalesce(p.merchant_name,p.seller,'')) like '%'||x||'%')) else 0 end,
+    case when p_sort='cheap' then p.price end asc,
+    case when p_sort='exp' then p.price end desc,
+    case when p_sort='off' and p.old_price is not null then 0 else 1 end,
+    case when p_sort='best' then s.sold end desc nulls last,
+    p.id desc
+  limit least(greatest(coalesce(p_limit,11),1),101) offset greatest(coalesce(p_offset,0),0) $$;
+grant execute on function public.list_products(bigint,text,text,numeric,numeric,text,bigint[],int,int,bigint) to anon, authenticated;
+
+-- الصفحة الرئيسية في استدعاء واحد: عروض + الأكثر مبيعاً + وصل حديثاً
+create or replace function public.home_sections(p_city bigint default null) returns jsonb language sql stable security definer set search_path=public as $$
+  select jsonb_build_object(
+    'offers',(select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from public.list_products(p_city,null,null,null,null,'offers',null,6,0,null) x),
+    'best',(select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from public.list_products(p_city,null,null,null,null,'best',null,6,0,null) x),
+    'new',(select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from public.list_products(p_city,null,null,null,null,'new',null,6,0,null) x)) $$;
+grant execute on function public.home_sections(bigint) to anon, authenticated;
+
+-- كلمات للاقتراحات والتصحيح (اسم/تصنيف/بائع) خفيفة جداً، والمتصفح بيحفظها 30 دقيقة
+create or replace function public.suggest_terms(p_city bigint default null) returns jsonb language sql stable security definer set search_path=public as $$
+  select coalesce(jsonb_agg(w order by w),'[]'::jsonb) from (
+    select distinct w from (
+      select p.name w from public.products p where public.merchant_visible(p.merchant_id) and (p_city is null or p.city_id is null or p.city_id=p_city)
+      union select p.cat from public.products p where public.merchant_visible(p.merchant_id) and (p_city is null or p.city_id is null or p.city_id=p_city)
+      union select p.merchant_name from public.products p where public.merchant_visible(p.merchant_id) and (p_city is null or p.city_id is null or p.city_id=p_city)) x
+    where w is not null and btrim(w)<>'' and length(w)<=60 limit 500) y $$;
+grant execute on function public.suggest_terms(bigint) to anon, authenticated;
+
+-- =====================================================================
+-- المحافظات (كل محافظات مصر) + ربط المدينة بالمحافظة
+-- =====================================================================
+create table if not exists public.governorates (id smallint primary key, name text not null unique, sort smallint not null default 0);
+alter table public.governorates enable row level security;
+drop policy if exists gov_sel on public.governorates;
+create policy gov_sel on public.governorates for select to anon, authenticated using (true);
+insert into public.governorates(id,name,sort) values
+ (1,'القاهرة',1),(2,'الجيزة',2),(3,'الإسكندرية',3),(4,'القليوبية',4),(5,'الشرقية',5),(6,'الدقهلية',6),(7,'البحيرة',7),(8,'المنوفية',8),(9,'الغربية',9),
+ (10,'كفر الشيخ',10),(11,'دمياط',11),(12,'بورسعيد',12),(13,'الإسماعيلية',13),(14,'السويس',14),(15,'شمال سيناء',15),(16,'جنوب سيناء',16),(17,'الفيوم',17),
+ (18,'بني سويف',18),(19,'المنيا',19),(20,'أسيوط',20),(21,'سوهاج',21),(22,'قنا',22),(23,'الأقصر',23),(24,'أسوان',24),(25,'البحر الأحمر',25),(26,'الوادي الجديد',26),(27,'مطروح',27)
+ on conflict (id) do nothing;
+alter table public.cities add column if not exists governorate_id smallint references public.governorates(id);
+update public.cities set governorate_id=10 where governorate_id is null and name='بلطيم';
+create index if not exists cities_gov_idx on public.cities(governorate_id);
+
+-- =====================================================================
+-- رسالة أوضح لما رقم الموبايل يكون مربوط بحساب جوجل تاني + أداة للأدمن لفك الربط
+-- =====================================================================
+create or replace function public.mask_email(e text) returns text language sql immutable as $$
+  select case when e is null or position('@' in e)<2 then 'حساب آخر' else substr(e,1,2)||'***@'||split_part(e,'@',2) end $$;
+revoke execute on function public.mask_email(text) from public, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.save_profile(p_city bigint, p_name text, p_phone text, p_area text, p_address text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare uid uuid:=auth.uid(); pr public.profiles; oe text;
+  nm text:=btrim(regexp_replace(left(coalesce(p_name,''),100),'[<>]','','g')); ph text:=public.norm_phone(p_phone);
+  ar text:=btrim(coalesce(p_area,'')); ad text:=btrim(regexp_replace(left(coalesce(p_address,''),300),'[<>]','','g'));
+begin
+  if uid is null then raise exception 'سجّل دخول الأول'; end if;
+  select * into pr from public.profiles where id=uid;
+  if pr.id is not null and pr.role<>'customer' then raise exception 'الحساب ده مش حساب عميل'; end if;
+  if pr.is_banned then raise exception 'حسابك محظور. السبب: %', coalesce(nullif(btrim(pr.ban_reason),''),'غير محدد'); end if;
+  if coalesce(array_length(regexp_split_to_array(nm,'\s+'),1),0)<2 or length(nm)<5 then raise exception 'اكتب الاسم ثنائي أو ثلاثي'; end if;
+  if ph !~ '^01[0125][0-9]{8}$' then raise exception 'رقم الموبايل لازم يكون مصري من 11 رقم'; end if;
+  if not exists(select 1 from public.cities where id=p_city and is_active) then raise exception 'اختار المدينة'; end if;
+  if not public.area_ok(p_city,ar) then raise exception 'اختار المنطقة من القايمة'; end if;
+  if length(ad)<5 then raise exception 'اكتب العنوان بالتفصيل'; end if;
+  if exists(select 1 from public.profiles where phone=ph and id<>uid) then
+    select u.email into oe from public.profiles p2 join auth.users u on u.id=p2.id where p2.phone=ph and p2.id<>uid limit 1;
+    raise exception 'رقم الموبايل ده مربوط بحساب جوجل تاني (%). سجّل دخول بيه، أو كلّم الدعم عشان ننقل الرقم لحسابك الحالي', public.mask_email(oe);
+  end if;
+  if exists(select 1 from public.blacklist where kind='phone' and value=ph) then raise exception 'الرقم ده محظور'; end if;
+  insert into public.profiles(id,full_name,phone,area,address,city_id) values(uid,nm,ph,ar,ad,p_city)
+    on conflict (id) do update set full_name=excluded.full_name, phone=excluded.phone, area=excluded.area, address=excluded.address, city_id=excluded.city_id, updated_at=now(),
+      phone_verified=(public.profiles.phone_verified and public.profiles.phone=excluded.phone);
+  return (select to_jsonb(p) from public.profiles p where p.id=uid);
+end $function$;
+create or replace function public.admin_release_phone(p_id uuid) returns void language plpgsql security definer set search_path=public as $$
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  if exists(select 1 from public.shop_orders where user_id=p_id and status<>'cancelled' and rider_status in ('open','accepted','picked')) then raise exception 'العميل عنده أوردرات شغالة'; end if;
+  update public.profiles set phone=null, phone_verified=false, updated_at=now() where id=p_id and role='customer';
+end $$;
+grant execute on function public.admin_release_phone(uuid) to authenticated;
+
+-- =====================================================================
+-- إشعارات تصل والتطبيق مقفول (Web Push عبر دالة notify) — pg_net بيستدعيها من قاعدة البيانات
+-- بعد تشغيل الملف: ضيف السرّين في app_secrets (الخطوات في README-setup.md)
+-- =====================================================================
+do $$ begin begin create extension if not exists pg_net; exception when others then null; end; end $$;
+create table if not exists public.app_secrets (key text primary key, value text not null);
+alter table public.app_secrets enable row level security;
+revoke all on public.app_secrets from anon, authenticated;
+alter table public.shop_orders add column if not exists riders_notified boolean not null default false;
+
+create or replace function public.push_to(p_users uuid[], p_title text, p_body text, p_url text default '/', p_tag text default null, p_urgent boolean default false) returns void
+language plpgsql security definer set search_path=public as $$
+declare u text; s text; ids uuid[];
+begin
+  select array_agg(x) into ids from (select distinct unnest(p_users) x) t where x is not null;
+  if ids is null then return; end if;
+  select value into u from public.app_secrets where key='notify_url';
+  select value into s from public.app_secrets where key='notify_secret';
+  if u is null or s is null then return; end if;
+  begin
+    perform net.http_post(url:=u, headers:=jsonb_build_object('Content-Type','application/json','x-notify-secret',s),
+      body:=jsonb_build_object('user_ids',to_jsonb(ids),'title',left(coalesce(p_title,'yala-eg'),120),'body',left(coalesce(p_body,''),300),'url',p_url,'tag',p_tag,'urgent',p_urgent));
+  exception when others then null;
+  end;
+end $$;
+revoke execute on function public.push_to(uuid[],text,text,text,text,boolean) from public, anon, authenticated;
+
+-- 1) العميل: أي تحديث بيوصله (رسائل المتجر والإدارة)
+create or replace function public.trg_notice_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  perform public.push_to(array[(select user_id from public.shop_orders where id=new.order_id)],'تحديث على طلبك #'||new.order_id,new.body,'/orders','o'||new.order_id,false);
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists order_notices_push on public.order_notices;
+create trigger order_notices_push after insert on public.order_notices for each row execute function public.trg_notice_push();
+
+-- 2) الطيار: رسائل الإدارة
+create or replace function public.trg_rnotice_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  perform public.push_to(array[(select user_id from public.riders where id=new.rider_id)],'رسالة من الإدارة',new.body,'/driver','rn'||new.id,true);
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists rider_notices_push on public.rider_notices;
+create trigger rider_notices_push after insert on public.rider_notices for each row execute function public.trg_rnotice_push();
+
+-- 3) التاجر: طلب جديد (مرة واحدة لكل أوردر)
+create or replace function public.trg_item_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.merchant_id is not null and not exists(select 1 from public.shop_order_items where order_id=new.order_id and merchant_id=new.merchant_id and id<new.id) then
+    perform public.push_to(array[(select user_id from public.merchants where id=new.merchant_id)],'طلب جديد #'||new.order_id,'جهّز الأوردر وحدد إنه جاهز','/merchant','mo'||new.order_id,true);
+  end if;
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists items_push on public.shop_order_items;
+create trigger items_push after insert on public.shop_order_items for each row execute function public.trg_item_push();
+
+-- 4) الطيارين: أوردر بقى جاهز للاستلام (مرة واحدة)
+create or replace function public.notify_riders_for(p_oid bigint) returns void language plpgsql security definer set search_path=public as $$
+declare o public.shop_orders; ids uuid[];
+begin
+  update public.shop_orders set riders_notified=true where id=p_oid and not riders_notified and rider_status='open' and status<>'cancelled' returning * into o;
+  if o.id is null then return; end if;
+  select array_agg(r.user_id) into ids from (
+    select user_id from public.riders r where r.is_active and r.user_id is not null
+      and (r.city_id is null or o.city_id is null or r.city_id=o.city_id)
+      and (r.merchant_id is null or not exists(select 1 from public.shop_order_items i where i.order_id=o.id and i.merchant_id is distinct from r.merchant_id))
+    limit 300) r;
+  perform public.push_to(ids,case when o.kind='special' then 'طلب خاص جديد #' else 'أوردر جاهز للاستلام #' end||o.id,'ادخل واقبل الأوردر قبل ما حد تاني ياخده','/driver','ro'||o.id,true);
+end $$;
+revoke execute on function public.notify_riders_for(bigint) from public, anon, authenticated;
+create or replace function public.trg_ready_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if public.order_ready(new.order_id) then perform public.notify_riders_for(new.order_id); end if;
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists items_ready_push on public.shop_order_items;
+create trigger items_ready_push after update of ready on public.shop_order_items for each row when (new.ready and not old.ready) execute function public.trg_ready_push();
+create or replace function public.trg_special_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  perform public.notify_riders_for(new.id);
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists orders_special_push on public.shop_orders;
+create trigger orders_special_push after insert on public.shop_orders for each row when (new.kind='special') execute function public.trg_special_push();
+
+-- 5) العميل: مراحل الأوردر
+create or replace function public.trg_status_push() returns trigger language plpgsql security definer set search_path=public as $$
+declare t text; b text;
+begin
+  if new.user_id is null then return new; end if;
+  if new.status='cancelled' and old.status<>'cancelled' then t:='تم إلغاء طلبك #'||new.id; b:='لو عندك استفسار كلّم الدعم.';
+  elsif new.rider_status='accepted' and old.rider_status is distinct from 'accepted' then t:='الطيار قبل طلبك #'||new.id; b:='هيستلمه ويجيلك.';
+  elsif new.rider_status='picked' and old.rider_status is distinct from 'picked' then t:='طلبك #'||new.id||' في الطريق 🛵'; b:='جهّز كود التسليم.';
+  elsif new.rider_status='delivered' and old.rider_status is distinct from 'delivered' then t:='تم تسليم طلبك #'||new.id||' ✅'; b:='بالهنا والشفا. قيّم الطلب من حسابك.';
+  else return new; end if;
+  perform public.push_to(array[new.user_id],t,b,'/orders','o'||new.id,false);
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists orders_status_push on public.shop_orders;
+create trigger orders_status_push after update of status, rider_status on public.shop_orders for each row execute function public.trg_status_push();
+
+-- 6) الأدمن: أي تنبيه جديد
+create or replace function public.trg_alert_push() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  perform public.push_to((select array_agg(id) from (select id from public.profiles where role='admin' union select '57961390-b0f4-4721-9b55-acaa81c946fa'::uuid) a),'تنبيه إدارة',new.body,'/admin','al'||new.id,true);
+  return new;
+exception when others then return new; end $$;
+drop trigger if exists admin_alerts_push on public.admin_alerts;
+create trigger admin_alerts_push after insert on public.admin_alerts for each row execute function public.trg_alert_push();
+revoke execute on function public.trg_notice_push(), public.trg_rnotice_push(), public.trg_item_push(), public.trg_ready_push(), public.trg_special_push(), public.trg_status_push(), public.trg_alert_push() from public, anon, authenticated;
+
+-- =====================================================================
+-- سجل حركات محفظة/حساب الطيار (تسجيل تلقائي: التاريخ، المبلغ، الرصيد قبل وبعد، اسم الأدمن) + تذكير النقاط الأسبوعي
+-- =====================================================================
+create table if not exists public.wallet_transactions (
+  id bigint generated by default as identity primary key, created_at timestamptz not null default now(),
+  rider_id bigint references public.riders(id) on delete set null, kind text not null, amount numeric not null,
+  balance_before numeric, balance_after numeric, admin_id uuid, admin_name text, note text);
+create index if not exists wtx_rider_idx on public.wallet_transactions(rider_id, created_at desc);
+alter table public.wallet_transactions enable row level security;
+drop policy if exists wtx_adm on public.wallet_transactions;
+create policy wtx_adm on public.wallet_transactions for select to authenticated using (public.is_admin());
+revoke insert, update, delete on public.wallet_transactions from anon, authenticated;
+create or replace function public.log_wallet(p_rider bigint, p_kind text, p_amount numeric, p_before numeric, p_note text default null) returns void
+language plpgsql security definer set search_path=public as $$
+begin
+  insert into public.wallet_transactions(rider_id,kind,amount,balance_before,balance_after,admin_id,admin_name,note)
+  values(p_rider,p_kind,p_amount,p_before,(public.rider_balance(p_rider)->>'left')::numeric,auth.uid(),
+    coalesce((select nullif(full_name,'') from public.profiles where id=auth.uid()),(select email from auth.users where id=auth.uid()),'admin'),p_note);
+end $$;
+revoke execute on function public.log_wallet(bigint,text,numeric,numeric,text) from public, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.admin_rider_collect(p_rider bigint, p_amount numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare l numeric;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  perform 1 from public.riders where id=p_rider for update;
+  l:=(public.rider_balance(p_rider)->>'left')::numeric;
+  if l<=0 then raise exception 'مفيش مبلغ مستحق على الطيار للمنصة'; end if;
+  if p_amount is null or p_amount<=0 or p_amount>l+0.01 then raise exception 'المبلغ لازم يكون من 0 لحد % جنيه', round(l,2); end if;
+  insert into public.rider_payments(rider_id,amount,note,status) values(p_rider,round(p_amount,2),'تأكيد استلام الحساب الأسبوعي','done');
+  perform public.log_wallet(p_rider,'collect',round(p_amount,2),l,'تأكيد استلام الحساب الأسبوعي');
+end $function$;
+CREATE OR REPLACE FUNCTION public.admin_rider_payout(p_rider bigint, p_amount numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare l numeric; pend numeric;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  perform 1 from public.riders where id=p_rider for update;
+  l:=(public.rider_balance(p_rider)->>'left')::numeric; pend:=(public.rider_balance(p_rider)->>'pending_payout')::numeric;
+  if l>=0 then raise exception 'مفيش مبلغ مستحق للطيار عند المنصة'; end if;
+  if p_amount is null or p_amount<=0 or p_amount>(-l-pend)+0.01 then raise exception 'المبلغ لازم يكون من 0 لحد % جنيه', round(-l-pend,2); end if;
+  insert into public.rider_payments(rider_id,amount,note,status) values(p_rider,-round(p_amount,2),'دفع للطيار (في انتظار تأكيد الاستلام)','pending');
+  perform public.log_wallet(p_rider,'payout',-round(p_amount,2),l,'دفع للطيار (في انتظار تأكيد الاستلام)');
+end $function$;
+
+-- عهدة للطيار (لشراء الطلبات الخاصة): بقت من خلال دالة بتسجّل في السجل بدل الإدخال المباشر
+create or replace function public.admin_rider_advance(p_rider bigint, p_amount numeric) returns void language plpgsql security definer set search_path=public as $$
+declare l numeric;
+begin
+  if not public.is_admin() then raise exception 'مش مصرح'; end if;
+  perform 1 from public.riders where id=p_rider for update;
+  if not found then raise exception 'الطيار مش موجود'; end if;
+  if p_amount is null or p_amount<=0 or p_amount>5000 then raise exception 'المبلغ لازم يكون من 1 لحد 5000 جنيه'; end if;
+  l:=(public.rider_balance(p_rider)->>'left')::numeric;
+  insert into public.rider_payments(rider_id,amount,note,status) values(p_rider,-round(p_amount,2),'عهدة للطيار','done');
+  perform public.log_wallet(p_rider,'advance',-round(p_amount,2),l,'عهدة للطيار');
+end $$;
+grant execute on function public.admin_rider_advance(bigint,numeric) to authenticated;
+
+-- تذكير أسبوعي للعملاء اللي عندهم نقاط تكفي توصيلة مجانية (30 نقطة فأكثر). بيتجدول بـ pg_cron (الخطوات في README)
+alter table public.profiles add column if not exists last_points_push timestamptz;
+create or replace function public.weekly_points_push() returns int language plpgsql security definer set search_path=public as $$
+declare ids uuid[]; n int;
+begin
+  select array_agg(id) into ids from (select id from public.profiles where role='customer' and coalesce(points,0)>=30 and (last_points_push is null or last_points_push<now()-interval '6 days 12 hours') and not coalesce(is_banned,false) limit 500) t;
+  if ids is null then return 0; end if;
+  update public.profiles set last_points_push=now() where id=any(ids);
+  perform public.push_to(ids,'نقاطك مستنياك ⭐','عندك نقاط تكفي توصيلة مجانية، استخدمها في أوردرك الجاي.','/account','pts-weekly',false);
+  n:=cardinality(ids); return n;
+end $$;
+revoke execute on function public.weekly_points_push() from public, anon, authenticated;

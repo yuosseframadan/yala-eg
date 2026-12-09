@@ -11,8 +11,8 @@
 <h1>لوحة البائع · <b>yala-eg</b></h1><div id="m"></div>
 <div class="card" id="login" hidden>
   <h3>تسجيل دخول البائع</h3>
-  <label>البريد الإلكتروني أو رقم الهاتف</label><input id="em" autocomplete="username" dir="ltr">
-  <label>كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
+  <label for="em">البريد الإلكتروني أو رقم الهاتف</label><input id="em" autocomplete="username" dir="ltr">
+  <label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
   <button class="btn" id="go">دخول</button><div class="err" id="le"></div>
 </div>
 <div id="panel" hidden>
@@ -33,7 +33,7 @@
 </div></div>
 <div id="printArea"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script src="products.js"></script>
 <script>
 const $=id=>document.getElementById(id),sb=window.sb,E=esc;
@@ -48,12 +48,12 @@ async function init(){
 async function enter(u){
   const{data}=await sb.from("merchants").select("*").eq("user_id",u.id).maybeSingle();
   if(!data){await sb.auth.signOut();show(false);$("le").textContent="الحساب ده مش حساب بائع";return}
-  M=data;if("Notification" in window&&Notification.permission==="default")Notification.requestPermission();
+  M=data;pushAsk();
   show(true);$("bn").textContent=M.name;$("who").textContent=u.email;
   $("pfw").innerHTML=PF.html(false);PF.bind();$("pf").onsubmit=saveP;$("p_cl").onclick=resetP;$("rpsel").innerHTML=monthSel();$("rp_go").onclick=renderRep;$("rp_pr").onclick=()=>printHtml(buildRep());
   const sn=snap.get("brand");if(sn&&sn.M&&sn.M.id===M.id){({PR,OI,PAY}=sn);renderAll()}
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});$("rf5").onclick=()=>{load();msg("جاري التحديث…")};
-  window.UPLOAD_FOLDER=M.id;renderOpen();sndUi();loadUpg();loadAreas();load()}
+  renderOpen();sndUi();loadUpg();loadAreas();load()}
 $("go").onclick=async()=>{
   $("le").textContent="";if(!sb)return $("le").textContent="Supabase مش متصل";
   let id=$("em").value.trim();if(!id||!$("pw").value)return $("le").textContent="اكتب البريد/الهاتف والباسورد";
@@ -172,9 +172,9 @@ function openSp(){
   $("main").hidden=true;$("spv").hidden=false;
   $("spv").innerHTML=`<div class="card"><div class="row"><h3>أوردر خاص</h3><button class="btn s sm" id="spb">رجوع</button></div>
   <p class="mu">اكتب بيانات الأوردر والعميل، وهينزل للطيارين يستلموه منك ويوصلوه للعميل. نسبة المنصة ${SPECIAL_RATE*100}% من سعر المنتجات + مصاريف التوصيل زي باقي الأوردرات. أقصى قيمة للأوردر 600 جنيه.</p>
-  <form id="spf"><label>اسم العميل</label><input id="sp_n" required maxlength="100"><label>رقم موبايل العميل</label><input id="sp_p" required dir="ltr" inputmode="numeric" placeholder="01xxxxxxxxx">
-  <label>المنطقة</label><select id="sp_a" required><option value="">اختار المنطقة</option>${AREAS.map(a=>`<option>${E(a)}</option>`).join("")}</select>
-  <label>عنوان العميل بالتفصيل</label><input id="sp_d" required maxlength="300"><label>ملاحظات (اختياري)</label><input id="sp_t" maxlength="300">
+  <form id="spf"><label for="sp_n">اسم العميل</label><input id="sp_n" required maxlength="100"><label for="sp_p">رقم موبايل العميل</label><input id="sp_p" required dir="ltr" inputmode="numeric" placeholder="01xxxxxxxxx">
+  <label for="sp_a">المنطقة</label><select id="sp_a" required><option value="">اختار المنطقة</option>${AREAS.map(a=>`<option>${E(a)}</option>`).join("")}</select>
+  <label for="sp_d">عنوان العميل بالتفصيل</label><input id="sp_d" required maxlength="300"><label for="sp_t">ملاحظات (اختياري)</label><input id="sp_t" maxlength="300">
   <h4>المنتجات (الاسم، الكمية، السعر)</h4><div id="sp_rows">${spRow()}</div><button type="button" class="btn s sm" id="sp_add">+ إضافة منتج</button>
   <div class="mu" id="sp_sum" style="margin:8px 0"></div><button class="btn" id="sp_go">تسجيل الأوردر</button></form><div id="sp_res"></div></div>
   <div class="card"><h3>أوردراتي الخاصة</h3><div id="sp_list"></div></div>`;
@@ -204,7 +204,7 @@ $("spo").onclick=openSp;
 /* ===== حالة المتجر، الترقية، الصوت ===== */
 const sndOn=()=>localStorage.getItem("sndOn")==="1";
 function sndUi(){$("sndb").textContent=sndOn()?"🔔 الصوت شغال":"🔔 تفعيل إشعارات الأوردرات والصوت"}
-$("sndb").onclick=async()=>{Snd.unlock();Snd.note();localStorage.setItem("sndOn","1");sndUi();if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission()};
+$("sndb").onclick=async()=>{Snd.unlock();Snd.note();localStorage.setItem("sndOn","1");sndUi();if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission();pushReg()};
 function renderOpen(){const b=$("openb"),o=!M||M.is_open!==false;b.textContent=o?"🟢 مفتوح الآن":"🔴 مغلق مؤقتاً";b.className="btn "+(o?"s":"d")}
 $("openb").onclick=()=>busy($("openb"),async()=>{const o=M.is_open!==false,r=await sb.rpc("merchant_set_open",{p_open:!o});if(r.error)return msg(r.error.message);M.is_open=!o;renderOpen();msg(!o?"المتجر مفتوح الآن":"المتجر مقفول: مفيش طلبات جديدة منه")});
 async function loadUpg(){const r=await sb.rpc("merchant_plan_requests"),pend=(r.data||[]).find(x=>x.status==="pending");$("upgs").textContent=pend?"طلب الترقية لباقة "+((PLANS[pend.plan]||{}).n||pend.plan)+" قيد المراجعة":"";$("upgb").disabled=!!pend}

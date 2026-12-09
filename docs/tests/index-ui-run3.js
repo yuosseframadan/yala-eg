@@ -1,0 +1,23 @@
+const H=require("./index_test.js");const{w,d,tick,T,$,click}=H;
+(async()=>{
+ await tick(500);
+ T("points badge hidden when logged out",$("#ptsb").hidden);
+ T("city select keeps its options (not overwritten by account label)",$("#cityp").options.length===2&&$("#cityp").options[0].textContent==="بلطيم");
+ w.eval('AUTH.u={id:"u1",email:"a@x.com"};AUTH.pf={role:"customer",full_name:"أحمد محمد علي",phone:"01012345678",city_id:1,area:"المساكن",address:"شارع الجمهورية رقم 5",points:45,free_deliveries:0}');
+ w.eval('authUi()');await tick(50);
+ T("badge shows points for customer",!$("#ptsb").hidden&&$("#ptsn").textContent==="45");
+ T("account button shows first name only",d.querySelector("a.acb").textContent==="أحمد");
+ click($("#ptsb"));await tick(100);
+ T("points modal opens with redeem options",!!$("#pm")&&$("#pm").textContent.includes("45")&&$("#pm [data-redeem='30']")&&!$("#pm [data-redeem='30']").disabled&&$("#pm [data-redeem='80']").disabled);
+ click($("#pm [data-pmx]"));await tick(30);
+ T("modal closed",!$("#pm"));
+ w.eval('weeklyRemind()');await tick(50);
+ T("weekly reminder fired once and stored",+w.localStorage.getItem("wk_pts")>0);
+ const t0=w.localStorage.getItem("wk_pts");w.eval('weeklyRemind()');
+ T("no second reminder within a week",w.localStorage.getItem("wk_pts")===t0);
+ w.eval('AUTH.pf.points=5;authUi()');await tick(30);
+ T("badge updates points",$("#ptsn").textContent==="5");
+ w.eval('AUTH.u=null;AUTH.pf=null;authUi()');await tick(30);
+ T("badge hidden after logout",$("#ptsb").hidden);
+ H.done();
+})();

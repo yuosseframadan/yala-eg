@@ -115,9 +115,13 @@ window.IC = {
   list: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-  store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>'
+  store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  dotg: '<circle cx="12" cy="12" r="6" fill="#2ecc71" stroke="none"/>',
+  dotr: '<circle cx="12" cy="12" r="6" fill="#e0405a" stroke="none"/>'
 };
-window.EMO = { "🛵": "bike", "✔": "check", "✅": "checkc", "⏳": "clock", "🛒": "cart", "🔔": "bell", "📦": "box", "🛍": "bag", "💵": "cash", "📍": "pin", "⚠": "warn", "❌": "xc", "✕": "x", "🚚": "truck", "⭐": "star", "📝": "note", "📞": "phone", "❤": "heart", "💛": "heart", "🔄": "refresh", "🔍": "search", "🔥": "flame", "🗑": "trash", "📣": "mega", "📄": "file", "🖨": "print", "☰": "menu", "🔗": "link", "💬": "chat", "⛔": "ban", "🏷": "tag", "✏": "edit", "🏠": "home", "ℹ": "info", "🏆": "cup", "✨": "spark", "⏱": "timer", "👤": "user", "📋": "list", "🔒": "lock", "📲": "dl", "🏪": "store" };
+window.EMO = { "🔕": "ban", "➕": "plus", "🟢": "dotg", "🔴": "dotr", "💰": "cash", "🚫": "ban", "🧾": "file", "🔁": "refresh", "🏙": "store", "⬆": "up", "🚨": "warn", "ℹ": "info", "🛵": "bike", "✔": "check", "✅": "checkc", "⏳": "clock", "🛒": "cart", "🔔": "bell", "📦": "box", "🛍": "bag", "💵": "cash", "📍": "pin", "⚠": "warn", "❌": "xc", "✕": "x", "🚚": "truck", "⭐": "star", "📝": "note", "📞": "phone", "❤": "heart", "💛": "heart", "🔄": "refresh", "🔍": "search", "🔥": "flame", "🗑": "trash", "📣": "mega", "📄": "file", "🖨": "print", "☰": "menu", "🔗": "link", "💬": "chat", "⛔": "ban", "🏷": "tag", "✏": "edit", "🏠": "home", "ℹ": "info", "🏆": "cup", "✨": "spark", "⏱": "timer", "👤": "user", "📋": "list", "🔒": "lock", "📲": "dl", "🏪": "store" };
 (function () {
   const ANY = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{2604}\u{2607}-\u{27BF}\u{2B50}\u{2B06}\u{2139}\u{23F1}\u{23F3}\u{2705}\u{274C}\u{2728}\u{2764}\u{2715}\u{2630}\u{2714}][\uFE0F]?/gu;
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, OPTION: 1, SELECT: 1, TITLE: 1 };
@@ -126,14 +130,13 @@ window.EMO = { "🛵": "bike", "✔": "check", "✅": "checkc", "⏳": "clock", 
     const t = n.nodeValue;
     if (!t || !ANY.test(t)) { ANY.lastIndex = 0; return; }
     ANY.lastIndex = 0;
-    const p = n.parentNode; if (!p || SKIP[p.nodeName]) return;
+    const p = n.parentNode; if (!p || SKIP[p.nodeName] || (p.nodeType === 1 && p.hasAttribute("data-r"))) return;
     const f = document.createDocumentFragment(); let last = 0, m;
     while ((m = ANY.exec(t))) {
       if (m.index > last) f.appendChild(document.createTextNode(t.slice(last, m.index)));
       const k = m[0].replace(/\uFE0F/g, ""), name = EMO[k];
-      if (name) f.appendChild(mk(name));
+      if (name) f.appendChild(mk(name)); else { const r = document.createElement("span"); r.setAttribute("data-r", "1"); r.textContent = m[0]; f.appendChild(r); }
       last = m.index + m[0].length;
-      if (t[last] === " " && !name) last++;
     }
     if (last < t.length) f.appendChild(document.createTextNode(t.slice(last)));
     p.replaceChild(f, n);
@@ -176,17 +179,17 @@ window.PF = {
   ph: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
   html(admin) {
     return `<form id="pf"><div class="g">
-<div><label>اسم المنتج *</label><input id="p_name" required></div>
-<div><label>التصنيف</label><input id="p_cat"></div>
-<div><label>السعر الحالي *</label><input id="p_price" type="number" min="0" step="any" required></div>
-<div><label>السعر قبل الخصم (لو في خصم)</label><input id="p_old" type="number" min="0" step="any"></div>
-<div><label>الكمية *</label><input id="p_stock" type="number" min="0" step="1" required value="1"></div>
-<div><label>نهاية العرض (اختياري)</label><input id="p_end" type="datetime-local"></div>
-${admin ? `<div><label>التاجر</label><select id="p_mid"></select></div><div><label>أو اسم تاجر يدوي</label><input id="p_mname"></div>` : ""}
+<div><label for="p_name">اسم المنتج *</label><input id="p_name" required></div>
+<div><label for="p_cat">التصنيف</label><input id="p_cat"></div>
+<div><label for="p_price">السعر الحالي *</label><input id="p_price" type="number" min="0" step="any" required></div>
+<div><label for="p_old">السعر قبل الخصم (لو في خصم)</label><input id="p_old" type="number" min="0" step="any"></div>
+<div><label for="p_stock">الكمية *</label><input id="p_stock" type="number" min="0" step="1" required value="1"></div>
+<div><label for="p_end">نهاية العرض (اختياري)</label><input id="p_end" type="datetime-local"></div>
+${admin ? `<div><label for="p_mid">التاجر</label><select id="p_mid"></select></div><div><label for="p_mname">أو اسم تاجر يدوي</label><input id="p_mname"></div>` : ""}
 </div>
-<label>رابط الصورة الأساسية (من أي موقع أو ImageKit)</label><input id="p_img" dir="ltr" placeholder="https://... أو honey.jpg"><label>أو ارفع صورة من جهازك (بتتضغط تلقائياً لأقل من 150KB)</label><input id="p_file" type="file" accept="image/*"> <small id="p_fs" class="mu"></small><img id="p_prev" class="prev" alt="" hidden>
-<label>صور إضافية (رابط في كل سطر)</label><textarea id="p_more" rows="2" dir="ltr"></textarea>
-<label>الوصف</label><textarea id="p_desc" rows="3"></textarea>
+<label for="p_img">رابط الصورة الأساسية (رابط ImageKit أو أي موقع)</label><input id="p_img" dir="ltr" placeholder="https://... أو honey.jpg"><small class="mu">الصورة بالرابط بس: ارفعها على ImageKit وانسخ الرابط هنا.</small><img id="p_prev" class="prev" alt="" hidden>
+<label for="p_more">صور إضافية (رابط في كل سطر)</label><textarea id="p_more" rows="2" dir="ltr"></textarea>
+<label for="p_desc">الوصف</label><textarea id="p_desc" rows="3"></textarea>
 <div class="row" style="margin-top:8px"><button class="btn">حفظ</button><button type="button" class="btn s" id="p_cl">مسح / إلغاء التعديل</button></div></form>`;
   },
   bind() {
@@ -208,7 +211,7 @@ ${admin ? `<div><label>التاجر</label><select id="p_mid"></select></div><di
   read(admin) {
     const g = id => { const x = document.getElementById(id); return x ? x.value.trim() : "" };
     const r = { name: g("p_name"), cat: g("p_cat") || null, price: +g("p_price"), old_price: g("p_old") ? +g("p_old") : null,
-      stock: parseInt(g("p_stock"), 10) || 0, offer_end: g("p_end") ? new Date(g("p_end")).toISOString() : null,
+      stock: Number.parseInt(g("p_stock"), 10) || 0, offer_end: g("p_end") ? new Date(g("p_end")).toISOString() : null,
       image_url: g("p_img") || null, extra_images: g("p_more").split(/\n+/).map(s => s.trim()).filter(Boolean),
       desc: g("p_desc") || null };
     if (r.old_price != null && r.old_price <= r.price) return { err: "السعر قبل الخصم لازم يكون أكبر من السعر الحالي" };
@@ -236,10 +239,10 @@ ${admin ? `<td>${esc(r.merchant_name || "—")}</td>` : ""}
       if (!r) return;
       if (a === "edit") return edit(r);
       if (a === "inc" || a === "dec") err = await upd(sb, id, { stock: Math.max(0, r.stock + (a === "inc" ? 1 : -1)) });
-      else if (a === "price") { const p = parseFloat(prompt("السعر الجديد", r.price)); if (!(p >= 0)) return; err = await upd(sb, id, { price: p }); }
+      else if (a === "price") { const p = Number.parseFloat(prompt("السعر الجديد", r.price)); if (!(p >= 0)) return; err = await upd(sb, id, { price: p }); }
       else if (a === "disc") {
         if (r.old_price) err = await upd(sb, id, { price: r.old_price, old_price: null });
-        else { const p = parseFloat(prompt("نسبة الخصم %", "10")); if (!(p > 0 && p < 100)) return; err = await upd(sb, id, { old_price: r.price, price: Math.round(r.price * (100 - p)) / 100 }); }
+        else { const p = Number.parseFloat(prompt("نسبة الخصم %", "10")); if (!(p > 0 && p < 100)) return; err = await upd(sb, id, { old_price: r.price, price: Math.round(r.price * (100 - p)) / 100 }); }
       } else if (a === "del") {
         if (!confirm("حذف المنتج نهائياً من قاعدة البيانات؟")) return;
         const { data, error } = await sb.from("products").delete().eq("id", id).select("id"); err = error ? error.message : (data && data.length ? "" : "مفيش صلاحية");
@@ -282,7 +285,7 @@ window.Act = {
     const d = b.dataset, c = d.c, oid = +d.oid, id = +d.id, v = d.v === "1"; let r;
     if (c === "ready") r = await sb.rpc("mark_ready", { p_oid: oid, p_val: v });
     else if (c === "cxl") { if (v && !confirm("تأكيد: لم يتم الأوردر؟ هيتبعت طلب إلغاء للمالك ومتتخصمش من حسابك إلا بموافقته.")) return true; r = await sb.rpc("request_cancel", { p_oid: oid, p_val: v }); }
-    else if (c === "chg") { const q = prompt("الكمية الجديدة (0 = شيل الصنف). لازم المالك يوافق عليها.", ""); if (q === null || q === "") return true; r = await sb.rpc("request_item_change", { p_id: id, p_qty: parseInt(q, 10) }); }
+    else if (c === "chg") { const q = prompt("الكمية الجديدة (0 = شيل الصنف). لازم المالك يوافق عليها.", ""); if (q === null || q === "") return true; r = await sb.rpc("request_item_change", { p_id: id, p_qty: Number.parseInt(q, 10) }); }
     else if (c === "rchg") r = await sb.rpc("resolve_item_change", { p_id: id, p_approve: v });
     else if (c === "rcxl") { if (v && !confirm("تأكيد إلغاء الأوردر؟ هيرجّع المخزون ويتشال من الطيار ومبيتحسبش على البائع ولا الطيار.")) return true; r = await sb.rpc("resolve_cancel", { p_oid: oid, p_approve: v }); }
     else if (c === "acx") { if (!confirm("إلغاء الأوردر نهائياً؟")) return true; r = await sb.rpc("admin_cancel_order", { p_oid: oid, p_restock: confirm("نرجّع الكمية للمخزون؟ (OK = أيوه)") }); }
@@ -291,8 +294,8 @@ window.Act = {
     else if (c === "adj") {
       const q = prompt("الكمية الجديدة (0 = شيل الصنف). الحالية: " + d.q, d.q); if (q === null) return true;
       const p = prompt("سعر القطعة الجديد. الحالي: " + d.p, d.p); if (p === null) return true;
-      r = await sb.rpc("adjust_item", { p_id: id, p_qty: parseInt(q, 10), p_price: parseFloat(p) });
-    } else if (c === "ship") { const x = parseFloat((document.getElementById("sh" + oid) || {}).value); if (!(x >= 0)) { msg("اكتب سعر التوصيل"); return true; } r = await sb.rpc("set_shipping", { p_oid: oid, p_ship: x }); }
+      r = await sb.rpc("adjust_item", { p_id: id, p_qty: Number.parseInt(q, 10), p_price: Number.parseFloat(p) });
+    } else if (c === "ship") { const x = Number.parseFloat((document.getElementById("sh" + oid) || {}).value); if (!(x >= 0)) { msg("اكتب سعر التوصيل"); return true; } r = await sb.rpc("set_shipping", { p_oid: oid, p_ship: x }); }
     else return false;
     r && r.error ? msg(r.error.message) : (msg("تم"), reload());
     return true;
@@ -327,37 +330,24 @@ window.loadCities = async () => {
   const { data } = await window.sb.from("cities").select("*").eq("is_active", true).order("sort").order("id");
   return data || [];
 };
-window.compressImage = async (file, maxBytes = 150 * 1024) => {
-  const bmp = await (window.createImageBitmap ? createImageBitmap(file) : new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); }));
-  const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
-  let w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
-  const c = document.createElement("canvas");
-  for (let round = 0; round < 6; round++) {
-    c.width = w; c.height = h;
-    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
-    for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) {
-      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", q));
-      if (blob && blob.size <= maxBytes) return blob;
-    }
-    w = Math.round(w * 0.8); h = Math.round(h * 0.8);
-  }
-  throw new Error("تعذر ضغط الصورة");
-};
-window.uploadProductImage = async (sb, file, folder) => {
-  if (!/^image\//.test(file.type)) throw new Error("اختار ملف صورة");
-  const blob = await compressImage(file);
-  const path = folder + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
-  const { error } = await sb.storage.from("products").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
-  if (error) throw error;
-  return { url: sb.storage.from("products").getPublicUrl(path).data.publicUrl, size: blob.size };
-};
-document.addEventListener("change", async ev => {
-  if (ev.target.id !== "p_file" || !ev.target.files[0]) return;
-  const st = document.getElementById("p_fs"), inp = document.getElementById("p_img");
+
+// تسجيل الجهاز لاستقبال إشعارات الخلفية (تصل والموقع أو التطبيق مقفول). بتشتغل لكل الصفحات.
+window.pushReg = async () => {
   try {
-    st.textContent = "جاري الضغط والرفع…";
-    const r = await uploadProductImage(window.sb, ev.target.files[0], String(window.UPLOAD_FOLDER || "admin"));
-    inp.value = r.url; inp.dispatchEvent(new Event("input", { bubbles: true }));
-    st.textContent = "اترفعت (" + Math.round(r.size / 1024) + " KB)";
-  } catch (e) { st.textContent = friendly(e && e.message ? e.message : String(e)); } finally { ev.target.value = ""; }
-});
+    if (!window.sb || !window.VAPID_PUBLIC || !("PushManager" in window) || !("serviceWorker" in navigator) || !("Notification" in window)) return false;
+    if (Notification.permission !== "granted") return false;
+    const reg = (await navigator.serviceWorker.getRegistration("/")) || (await navigator.serviceWorker.register("/sw.js"));
+    await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: window.u8(window.VAPID_PUBLIC) }));
+    const j = sub.toJSON();
+    const { error } = await window.sb.rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_cart: false });
+    return !error;
+  } catch (e) { console.warn("push", e); return false; }
+};
+// أول لمسة في لوحات التاجر والطيار والأدمن: اطلب إذن الإشعارات وسجّل الجهاز
+window.pushAsk = () => {
+  if (!("Notification" in window) || window.__pushAsk) return; window.__pushAsk = 1;
+  const go = async () => { try { if (Notification.permission === "default") await Notification.requestPermission(); } catch (e) { } window.pushReg(); };
+  if (Notification.permission === "granted") window.pushReg();
+  else if (Notification.permission === "default") addEventListener("click", go, { once: true });
+};

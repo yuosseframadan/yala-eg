@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /merchant
+Disallow: /brand.html
+Disallow: /driver
+Disallow: /rider.html
+Disallow: /checkout
+Disallow: /account
+Disallow: /orders
+Disallow: /fav
+
+Sitemap: https://yala-eg.vercel.app/sitemap.xml

@@ -11,12 +11,12 @@
 <h1>لوحة تحكم <b>yala-eg</b></h1><div id="m"></div>
 <div class="card" id="login" hidden>
   <h3>دخول المشرف</h3>
-  <label>الإيميل</label><input id="em" type="email" autocomplete="username" dir="ltr">
-  <label>الباسورد</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
+  <label for="em">الإيميل</label><input id="em" type="email" autocomplete="username" dir="ltr">
+  <label for="pw">الباسورد</label><input id="pw" type="password" autocomplete="current-password" dir="ltr">
   <button class="btn" id="go">دخول</button><div class="err" id="le"></div>
 </div>
 <div id="panel" hidden>
-  <div class="top card"><span class="mu" id="who"></span><span><button class="btn s sm" id="rf5">🔄 تحديث</button> <button class="btn s sm" id="out">تسجيل خروج</button></span></div>
+  <div class="top card"><span class="mu" id="who"></span><span><button class="btn s sm" id="rf5">🔄 تحديث</button> <button class="btn s sm" id="sndb">🔔 الصوت</button> <button class="btn s sm" id="out">تسجيل خروج</button></span></div>
   <div id="pend"></div>
   <div class="tabs" id="tabs"><button data-t="products" class="on">المنتجات</button><button data-t="sellers">البائعين</button><button data-t="acc">الحسابات والأرباح</button><button data-t="orders">الطلبات والتوصيل</button><button data-t="riders">الطيارين</button><button data-t="users">المستخدمين</button><button data-t="black">القائمة السوداء</button><button data-t="rep">التقرير الشهري</button><button data-t="set">البث والإعدادات</button></div>
 
@@ -30,47 +30,47 @@
     <div id="upg"></div>
     <div class="card"><h3>إضافة بائع جديد</h3>
       <form id="sf"><div class="g">
-        <div><label>اسم المحل / البراند *</label><input id="s_brand" required></div>
-        <div><label>اسم صاحب المحل</label><input id="s_owner"></div>
-        <div><label>البريد الإلكتروني *</label><input id="s_email" type="email" required dir="ltr"></div>
-        <div><label>رقم الهاتف (واتساب) *</label><input id="s_phone" type="tel" required dir="ltr" placeholder="01xxxxxxxxx"></div>
-        <div><label>عنوان المحل بالتفصيل * (بيظهر للطيار)</label><input id="s_addr" required minlength="8"></div>
-        <div><label>كلمة المرور * (8 حروف+)</label><input id="s_pw" required minlength="8" dir="ltr"></div>
-        <div><label>رابط اللوجو</label><input id="s_logo" dir="ltr"></div>
-        <div><label>الباقة *</label><select id="s_plan"></select></div>
-        <div><label>تاريخ انتهاء الباقة</label><input id="s_end" type="date"></div>
-        <div><label>المدينة *</label><select id="s_city" required></select></div>
+        <div><label for="s_brand">اسم المحل / البراند *</label><input id="s_brand" required></div>
+        <div><label for="s_owner">اسم صاحب المحل</label><input id="s_owner"></div>
+        <div><label for="s_email">البريد الإلكتروني *</label><input id="s_email" type="email" required dir="ltr"></div>
+        <div><label for="s_phone">رقم الهاتف (واتساب) *</label><input id="s_phone" type="tel" required dir="ltr" placeholder="01xxxxxxxxx"></div>
+        <div><label for="s_addr">عنوان المحل بالتفصيل * (بيظهر للطيار)</label><input id="s_addr" required minlength="8"></div>
+        <div><label for="s_pw">كلمة المرور * (8 حروف+)</label><input id="s_pw" required minlength="8" dir="ltr"></div>
+        <div><label for="s_logo">رابط اللوجو</label><input id="s_logo" dir="ltr"></div>
+        <div><label for="s_plan">الباقة *</label><select id="s_plan"></select></div>
+        <div><label for="s_end">تاريخ انتهاء الباقة</label><input id="s_end" type="date"></div>
+        <div><label for="s_city">المدينة *</label><select id="s_city" required></select></div>
       </div><button class="btn">إنشاء حساب البائع</button></form></div>
     <div class="card tw"><table><thead><tr><th>البائع</th><th>تواصل</th><th>الباقة</th><th>تنتهي</th><th>المنتجات</th><th>الحالة</th><th></th></tr></thead><tbody id="stb"></tbody></table></div>
   </div>
 
   <div id="riders" class="pane" hidden>
     <div class="card"><h3>إضافة طيار</h3><form id="rf"><div class="g">
-      <div><label>الاسم الثلاثي *</label><input id="r_name" required></div>
-      <div><label>رقم الهاتف *</label><input id="r_phone" type="tel" required dir="ltr"></div>
-      <div><label>البريد الإلكتروني *</label><input id="r_email" type="email" required dir="ltr"></div>
-      <div><label>كلمة المرور * (8 حروف+)</label><input id="r_pw" required minlength="8" dir="ltr"></div>
-      <div><label>النوع</label><select id="r_mid"></select></div>
-      <div><label>المدينة *</label><select id="r_city" required></select></div></div><button class="btn">إضافة الطيار</button></form></div>
+      <div><label for="r_name">الاسم الثلاثي *</label><input id="r_name" required></div>
+      <div><label for="r_phone">رقم الهاتف *</label><input id="r_phone" type="tel" required dir="ltr"></div>
+      <div><label for="r_email">البريد الإلكتروني *</label><input id="r_email" type="email" required dir="ltr"></div>
+      <div><label for="r_pw">كلمة المرور * (8 حروف+)</label><input id="r_pw" required minlength="8" dir="ltr"></div>
+      <div><label for="r_mid">النوع</label><select id="r_mid"></select></div>
+      <div><label for="r_city">المدينة *</label><select id="r_city" required></select></div></div><button class="btn">إضافة الطيار</button></form></div>
     <div id="alerts"></div><div id="racc"></div><div id="rrev"></div>
     <div class="card tw"><table><thead><tr><th>الطيار</th><th>تواصل</th><th>النوع</th><th>التقييم</th><th>الحالة</th><th></th></tr></thead><tbody id="rtb"></tbody></table></div>
   </div>
   <div id="set" class="pane" hidden>
     <div class="card"><h3>الهوية والنصوص</h3>
-      <label>رقم خدمة العملاء (واتساب واتصال)</label><input id="sp_ph" dir="ltr" placeholder="01xxxxxxxxx">
-      <label>رابط اللوجو (من أي موقع أو ImageKit، وفاضي = اللوجو الافتراضي)</label><input id="lg_url" dir="ltr"><img id="lg_prev" class="prev" alt="" hidden>
-      <label>الجملة تحت اللوجو في الصفحة الرئيسية</label><input id="hr_tx"><button class="btn" id="id_sv">حفظ</button></div>
+      <label for="sp_ph">رقم خدمة العملاء (واتساب واتصال)</label><input id="sp_ph" dir="ltr" placeholder="01xxxxxxxxx">
+      <label for="lg_url">رابط اللوجو (من أي موقع أو ImageKit، وفاضي = اللوجو الافتراضي)</label><input id="lg_url" dir="ltr"><img id="lg_prev" class="prev" alt="" hidden>
+      <label for="hr_tx">الجملة تحت اللوجو في الصفحة الرئيسية</label><input id="hr_tx"><button class="btn" id="id_sv">حفظ</button></div>
     <div class="card"><h3>التوصيل والقواعد</h3>
       <div class="mu">أسعار التوصيل (العادي والطلب الخاص) بتتحدد لكل مدينة من قسم "المدن والمناطق" تحت.</div>
-      <div class="g"><div><label>إلغاء تلقائي لو التاجر مجهّزش بعد (ساعة)</label><input id="ru_exp" type="number" min="1" max="720"></div>
-      <div><label>أقصى مستحقات على الطيار قبل ما يتوقف (ج.م)</label><input id="ru_cap" type="number" min="0"></div>
-      <div><label>أقصى كمية للصنف في الطلب</label><input id="ru_qty" type="number" min="1" max="1000"></div>
-      <div><label>أقصى طلبات معلّقة لنفس الرقم</label><input id="ru_pen" type="number" min="1" max="100"></div>
-      <div><label>أقصى قيمة للأوردر الواحد (ج.م)</label><input id="ru_max" type="number" min="50" max="1000000"></div>
-      <div><label>حد الشحن المجاني بالنقاط: أقل قيمة أوردر (ج.م)</label><input id="ru_free" type="number" min="0" max="100000"></div>
-      <div><label>أقصى عدد طلبات نشطة للعميل</label><input id="ru_act" type="number" min="1" max="100"></div>
-      <div><label>أقصى إجمالي الطلبات النشطة للعميل (ج.م)</label><input id="ru_actv" type="number" min="100" max="10000000"></div>
-      <div><label>أقصى عدد ضغطات "تأكيد الطلب" في الدقيقة</label><input id="ru_ppm" type="number" min="1" max="1000"></div>
+      <div class="g"><div><label for="ru_exp">إلغاء تلقائي لو التاجر مجهّزش بعد (ساعة)</label><input id="ru_exp" type="number" min="1" max="720"></div>
+      <div><label for="ru_cap">أقصى مستحقات على الطيار قبل ما يتوقف (ج.م)</label><input id="ru_cap" type="number" min="0"></div>
+      <div><label for="ru_qty">أقصى كمية للصنف في الطلب</label><input id="ru_qty" type="number" min="1" max="1000"></div>
+      <div><label for="ru_pen">أقصى طلبات معلّقة لنفس الرقم</label><input id="ru_pen" type="number" min="1" max="100"></div>
+      <div><label for="ru_max">أقصى قيمة للأوردر الواحد (ج.م)</label><input id="ru_max" type="number" min="50" max="1000000"></div>
+      <div><label for="ru_free">حد الشحن المجاني بالنقاط: أقل قيمة أوردر (ج.م)</label><input id="ru_free" type="number" min="0" max="100000"></div>
+      <div><label for="ru_act">أقصى عدد طلبات نشطة للعميل</label><input id="ru_act" type="number" min="1" max="100"></div>
+      <div><label for="ru_actv">أقصى إجمالي الطلبات النشطة للعميل (ج.م)</label><input id="ru_actv" type="number" min="100" max="10000000"></div>
+      <div><label for="ru_ppm">أقصى عدد ضغطات "تأكيد الطلب" في الدقيقة</label><input id="ru_ppm" type="number" min="1" max="1000"></div>
       </div>
       <button class="btn" id="rl_sv">حفظ</button></div>
     <div class="card"><h3>⏰ ساعات استقبال الطلبات (توقيت القاهرة)</h3><div class="mu" id="hr_st"></div>
@@ -79,12 +79,12 @@
       <div class="mu">لو "من" = "إلى" يبقى مفتوح 24 ساعة. مثال: من 10:00 إلى 00:00 = من 10 الصبح لحد 12 بالليل.</div><button class="btn" id="hr_sv">حفظ</button></div>
     <div class="card tw"><div class="row"><h3>🏙 المدن والمناطق وأسعار التوصيل</h3><button class="btn sm" id="ct_add">+ مدينة جديدة</button></div><div id="ct_box"></div>
       <div class="mu">المنطقة اللي بتتشال من المدينة، العملاء المسجلين بيها هيختاروا منطقة تانية عند الطلب الجاي. المدينة متتحذفش، بتتوقف بس.</div></div>
-    <div class="card"><h3>صفحة من نحن</h3><label>العنوان</label><input id="ab_t"><label>الحكاية (فقرة أو اتنين)</label><textarea id="ab_s" rows="4"></textarea>
-      <label>العنوان الفعلي</label><input id="ab_a"><label>مواعيد الشغل</label><input id="ab_h"><button class="btn" id="ab_sv">حفظ</button></div>
-    <div class="card"><h3>البانر العلوي</h3><label class="ck"><input type="checkbox" id="bn_on"> إظهار البانر</label><label>النص</label><input id="bn_tx"><button class="btn" id="bn_sv">حفظ</button></div>
-    <div class="card"><h3>📍 الشريط السفلي (الفوتر)</h3><label class="ck"><input type="checkbox" id="ft_on"> إظهار الشريط</label><label>النص</label><input id="ft_tx"><button class="btn" id="ft_sv">حفظ</button></div>
+    <div class="card"><h3>صفحة من نحن</h3><label for="ab_t">العنوان</label><input id="ab_t"><label for="ab_s">الحكاية (فقرة أو اتنين)</label><textarea id="ab_s" rows="4"></textarea>
+      <label for="ab_a">العنوان الفعلي</label><input id="ab_a"><label for="ab_h">مواعيد الشغل</label><input id="ab_h"><button class="btn" id="ab_sv">حفظ</button></div>
+    <div class="card"><h3>البانر العلوي</h3><label class="ck"><input type="checkbox" id="bn_on"> إظهار البانر</label><label for="bn_tx">النص</label><input id="bn_tx"><button class="btn" id="bn_sv">حفظ</button></div>
+    <div class="card"><h3>📍 الشريط السفلي (الفوتر)</h3><label class="ck"><input type="checkbox" id="ft_on"> إظهار الشريط</label><label for="ft_tx">النص</label><input id="ft_tx"><button class="btn" id="ft_sv">حفظ</button></div>
     <div class="card"><h3>📣 بث إشعار للزوار</h3><div class="mu">الأجهزة المشتركة في الإشعار الفوري: <b id="bc_n">0</b> · كل زائر بيفتح الموقع هيشوف الإشعار كمان جوه الموقع.</div>
-      <label>العنوان *</label><input id="bc_t" placeholder="عرض جديد"><label>الرسالة</label><textarea id="bc_b" rows="2"></textarea><label>رابط عند الضغط (اختياري)</label><input id="bc_u" dir="ltr" placeholder="#/p/3 أو #/"><button class="btn" id="bc_go">إرسال الآن</button><div class="err" id="bc_r"></div>
+      <label for="bc_t">العنوان *</label><input id="bc_t" placeholder="عرض جديد"><label for="bc_b">الرسالة</label><textarea id="bc_b" rows="2"></textarea><label for="bc_u">رابط عند الضغط (اختياري)</label><input id="bc_u" dir="ltr" placeholder="#/p/3 أو #/"><button class="btn" id="bc_go">إرسال الآن</button><div class="err" id="bc_r"></div>
       <h3 style="margin-top:12px">آخر الإشعارات</h3><div id="bc_h"></div></div>
   </div>
   <div id="users" class="pane" hidden><div class="card"><h3>جميع المستخدمين</h3><div class="row"><input id="uq" placeholder="بحث بالاسم أو الموبايل أو الإيميل" style="flex:1"><button class="btn" id="ugo">بحث</button></div></div><div class="card tw" id="ubox"></div></div>
@@ -98,11 +98,11 @@
 </div></div>
 
 <div id="printArea"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script src="products.js"></script>
 <script>
 const $=id=>document.getElementById(id),sb=window.sb,E=esc,fm=n=>Math.round(n*100)/100;
-let MS=[],PR=[],OI=[],OR=[],PAY=[],RD=[],ST={},BC=[],PS=0,RPAY=[],RRV=[],CT=[],PQ=[],editId=null,mt,lastPend=-1,trashDone=0;
+let GV=[],MS=[],PR=[],OI=[],OR=[],PAY=[],RD=[],ST={},BC=[],PS=0,RPAY=[],RRV=[],CT=[],PQ=[],editId=null,mt,lastPend=-1,trashDone=0;
 function msg(t){const m=$("m");m.textContent=friendly(t);clearTimeout(mt);mt=setTimeout(()=>m.textContent="",4500)}
 function show(l){$("login").hidden=l;$("panel").hidden=!l}
 async function init(){
@@ -112,7 +112,7 @@ async function init(){
 async function enter(u){
   const ia=await sb.rpc("is_admin");
   if(ia.error||ia.data!==true){sb.auth.signOut();show(false);$("le").textContent="الحساب ده مش حساب المشرف";return}
-  $("who").textContent="داخل كـ "+u.email;show(true);boot();document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});$("rf5").onclick=()=>{load();msg("جاري التحديث…")};if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}
+  $("who").textContent="داخل كـ "+u.email;show(true);boot();document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});$("rf5").onclick=()=>{load();msg("جاري التحديث…")};pushAsk()}
 $("go").onclick=async()=>{
   $("le").textContent="";if(!sb)return $("le").textContent="Supabase مش متصل";
   const{data,error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
@@ -137,9 +137,20 @@ async function load(){
     sb.from("push_subs").select("id",{count:"exact",head:true}),sb.from("rider_payments").select("*"),sb.from("rider_reviews").select("*"),sb.rpc("admin_reviews"),sb.rpc("admin_rider_accounts"),sb.from("admin_alerts").select("*").order("id",{ascending:false}).limit(30),sb.from("cities").select("*").order("sort").order("id"),sb.from("plan_requests").select("*").order("id",{ascending:false}).limit(50)]);
   const bad=r.find(x=>x.error);if(bad)msg("خطأ تحميل: "+bad.error.message+" ");
   [MS,PR,OI,OR,PAY,RD]=r.slice(0,6).map(x=>x.data||[]);ST={};(r[6].data||[]).forEach(x=>ST[x.key]=x.value);BC=r[7].data||[];PS=r[8].count||0;RPAY=r[9].data||[];RRV=r[10].data||[];REV=r[11].data||{riders:{},shops:{},recent:[]};ACC=r[12].data||[];AL=r[13].data||[];CT=r[14].data||[];PQ=r[15].data||[];snap.set("admin",{MS,PR,OI,OR,PAY,RD,ST,BC,PS,RPAY,RRV});
-  PF.merchantsSel(MS);renderP();renderS();renderA();renderO();renderPend();renderR();renderSet();renderRep();fillCities();renderCities();fillHours();if(!bad)cleanTrash()}
+  PF.merchantsSel(MS);renderP();renderS();renderA();renderO();renderPend();renderR();renderSet();renderRep();fillCities();ensureGov();renderCities();fillHours();if(!bad)cleanTrash()}
 
 /* ===== أدوات مشتركة: نافذة تعديل، المدن، التنظيف ===== */
+const govName=id=>(GV.find(g=>g.id===id)||{}).name||"—";
+async function ensureGov(){if(GV.length)return;const r=await sb.from("governorates").select("id,name").order("sort");GV=r.data||[];renderCities()}
+function confirmMoney(title,rows,ok){return new Promise(res=>{
+  const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px";
+  d.innerHTML=`<div class="card" style="max-width:460px;width:100%" role="dialog" aria-modal="true"><h3>${E(title)}</h3>${rows.map(r=>`<div class="irow"><span class="mu">${E(r[0])}:</span> <b>${E(r[1])}</b></div>`).join("")}<label class="ck" for="cm_chk"><input type="checkbox" id="cm_chk"> راجعت المبلغ والطيار وأنا متأكد</label><div class="row" style="margin-top:8px"><button class="btn" id="cm_ok" disabled>${E(ok)}</button><button class="btn s" id="cm_x">إلغاء</button></div><small class="mu">العملية هتتسجل في سجل المحفظة (التاريخ، المبلغ، الرصيد قبل وبعد، اسمك).</small></div>`;
+  document.body.appendChild(d);const done=v=>{d.remove();res(v)};
+  d.querySelector("#cm_chk").onchange=ev=>{d.querySelector("#cm_ok").disabled=!ev.target.checked};
+  d.querySelector("#cm_ok").onclick=()=>done(true);d.querySelector("#cm_x").onclick=()=>done(false);d.onclick=ev=>{if(ev.target===d)done(false)}})}
+function admRing(n){const on=localStorage.getItem("admSnd")!=="0";if(on&&n>0)Snd.startRing();else Snd.stopRing()}
+function sndUi(){$("sndb").textContent=localStorage.getItem("admSnd")!=="0"?"🔔 الصوت شغال":"🔕 الصوت مقفول"}
+$("sndb").onclick=()=>{Snd.unlock();const on=localStorage.getItem("admSnd")!=="0";localStorage.setItem("admSnd",on?"0":"1");sndUi();if(on)Snd.stopRing();else Snd.note()};sndUi();
 const cityName=id=>(CT.find(c=>c.id===id)||{}).name||"—";
 const cityOpts=sel=>CT.filter(c=>c.is_active||c.id===sel).map(c=>`<option value="${c.id}"${c.id===sel?" selected":""}>${E(c.name)}</option>`).join("");
 function fillCities(){for(const id of["s_city","r_city"]){const el=$(id);if(!el)continue;const cur=+el.value;el.innerHTML=cityOpts(cur||(CT.find(c=>c.is_active)||{}).id)}}
@@ -174,22 +185,25 @@ async function cleanTrash(){
 /* ===== المدن ===== */
 function renderCities(){
   const b=$("ct_box");if(!b)return;
-  b.innerHTML=`<table><thead><tr><th>المدينة</th><th>المناطق</th><th>توصيل (أساسي / إضافي / فترة)</th><th>طلب خاص (أساسي / إضافي)</th><th>الحالة</th><th></th></tr></thead><tbody>${CT.map(c=>`<tr><td><b>${E(c.name)}</b><small class="mu">ترتيب ${c.sort}</small></td><td>${(c.areas||[]).map(a=>E(a)).join("، ")||"—"}</td><td>${fm(+c.ship_base)} / ${fm(+c.ship_extra)} / ${c.ship_window} د</td><td>${fm(+c.sp_base)} / ${fm(+c.sp_extra)}</td><td><span class="pill ${c.is_active?"g2":"z"}">${c.is_active?"شغالة":"موقوفة"}</span></td><td class="act"><button class="btn s sm" data-ct="${c.id}">تعديل</button></td></tr>`).join("")||'<tr><td colspan="6" class="mu">مفيش مدن (شغّل ملف الـ SQL الأول)</td></tr>'}</tbody></table>`}
-function cityDlg(c){
+  b.innerHTML=`<table><thead><tr><th>المدينة</th><th>المحافظة</th><th>المناطق</th><th>توصيل (أساسي / إضافي / فترة)</th><th>طلب خاص (أساسي / إضافي)</th><th>الحالة</th><th></th></tr></thead><tbody>${CT.map(c=>`<tr><td><b>${E(c.name)}</b><small class="mu">ترتيب ${c.sort}</small></td><td>${c.governorate_id?E(govName(c.governorate_id)):"<b style=\"color:#e0405a\">اختار المحافظة</b>"}</td><td>${(c.areas||[]).map(a=>E(a)).join("، ")||"—"}</td><td>${fm(+c.ship_base)} / ${fm(+c.ship_extra)} / ${c.ship_window} د</td><td>${fm(+c.sp_base)} / ${fm(+c.sp_extra)}</td><td><span class="pill ${c.is_active?"g2":"z"}">${c.is_active?"شغالة":"موقوفة"}</span></td><td class="act"><button class="btn s sm" data-ct="${c.id}">تعديل</button></td></tr>`).join("")||'<tr><td colspan="7" class="mu">مفيش مدن (شغّل ملف الـ SQL الأول)</td></tr>'}</tbody></table>`}
+async function cityDlg(c){
+  await ensureGov();
   const isN=!c;c=c||{name:"",areas:[],ship_base:20,ship_extra:10,ship_window:30,sp_base:20,sp_extra:15,sort:CT.length+1,is_active:true};
   const num=(l,id,v,max)=>`<div><label for="${id}">${l}</label><input id="${id}" type="number" min="0" max="${max}" step="any" value="${v}"></div>`;
   dlg(isN?"إضافة مدينة":"تعديل: "+c.name,
-   `<label for="e_cn">اسم المدينة *</label><input id="e_cn" maxlength="40" value="${E(c.name)}">
+   `<label for="e_gv">المحافظة *</label><select id="e_gv"><option value="">اختار المحافظة</option>${GV.map(g=>`<option value="${g.id}"${g.id===c.governorate_id?" selected":""}>${E(g.name)}</option>`).join("")}</select>
+    <label for="e_cn">اسم المدينة / المركز *</label><input id="e_cn" maxlength="40" value="${E(c.name)}">
     <label for="e_ca">المناطق * (اسم في كل سطر)</label><textarea id="e_ca" rows="6">${E((c.areas||[]).join("\n"))}</textarea>
     <div class="g">${num("توصيل: المحل الأول (ج.م)","e_sb",+c.ship_base,500)}${num("توصيل: كل محل زيادة (ج.م)","e_se",+c.ship_extra,500)}${num("مدة اعتبار الطلبات \"مع بعض\" (دقيقة)","e_sw",c.ship_window,1440)}${num("ترتيب الظهور","e_so",c.sort,999)}${num("طلب خاص: المكان الأول (ج.م)","e_pb",+c.sp_base,500)}${num("طلب خاص: كل مكان زيادة (ج.م)","e_pe",+c.sp_extra,500)}</div>
     <label class="ck" for="e_ac"><input type="checkbox" id="e_ac"${c.is_active?" checked":""}> المدينة شغالة</label>`,
    async d=>{
     const name=dv(d,"e_cn").value.replace(/[<>]/g,"").trim(),areas=[...new Set(dv(d,"e_ca").value.split("\n").map(x=>x.replace(/[<>]/g,"").trim()).filter(Boolean))];
+    const gv=+dv(d,"e_gv").value;if(!(gv>0)){msg("اختار المحافظة");return false}
     if(name.length<2){msg("اكتب اسم المدينة");return false}
     if(!areas.length||areas.length>60||areas.some(x=>x.length>40)){msg("اكتب منطقة واحدة على الأقل (لحد 60 منطقة، والاسم لحد 40 حرف)");return false}
-    const n=(id,lo,hi)=>{const x=parseFloat(dv(d,id).value);return x>=lo&&x<=hi?x:null};
-    const row={name,areas,ship_base:n("e_sb",0,500),ship_extra:n("e_se",0,500),ship_window:n("e_sw",0,1440),sp_base:n("e_pb",0,500),sp_extra:n("e_pe",0,500),sort:n("e_so",0,999),is_active:dv(d,"e_ac").checked};
-    if(Object.values(row).some(x=>x===null)){msg("في رقم غلط في القيم");return false}
+    const n=(id,lo,hi)=>{const x=Number.parseFloat(dv(d,id).value);return x>=lo&&x<=hi?x:null};
+    const row={governorate_id:gv,name,areas,ship_base:n("e_sb",0,500),ship_extra:n("e_se",0,500),ship_window:n("e_sw",0,1440),sp_base:n("e_pb",0,500),sp_extra:n("e_pe",0,500),sort:n("e_so",0,999),is_active:dv(d,"e_ac").checked};
+    if(Object.values(row).some(x=>x===null||Number.isNaN(x))){msg("في رقم غلط في القيم");return false}
     row.ship_window=Math.trunc(row.ship_window);row.sort=Math.trunc(row.sort);
     if(!isN&&c.is_active&&!row.is_active&&CT.filter(x=>x.is_active&&x.id!==c.id).length===0){msg("لازم تفضل مدينة واحدة شغالة على الأقل");return false}
     if(!isN){const gone=(c.areas||[]).filter(a=>!areas.includes(a));if(gone.length&&!confirm("المناطق دي هتتشال: "+gone.join("، ")+"\nالعملاء المسجلين بيها هيحتاجوا يختاروا منطقة تانية. متأكد؟"))return false}
@@ -338,7 +352,7 @@ function renderA(){
   const topP=agg(i=>i.product_id||"n:"+i.name,i=>i.name+(i.merchant_id?" — "+mname(i.merchant_id):"")).sort((a,b)=>b.q-a.q||b.v-a.v).slice(0,10),
     topS=agg(i=>i.merchant_id||0,i=>mname(i.merchant_id)).sort((a,b)=>b.v-a.v||b.q-a.q).slice(0,5);
   const topT=(h,a,qc)=>`<div class="card tw"><h3>${h}</h3><table><thead><tr><th>#</th><th>الاسم</th>${qc?"<th>الكمية</th>":""}<th>المبيعات (ج.م)</th></tr></thead><tbody>${a.map((x,k)=>`<tr><td>${k+1}</td><td>${E(x.name)}</td>${qc?`<td>${x.q}</td>`:""}<td>${fm(x.v)}</td></tr>`).join("")||'<tr><td colspan="4" class="mu">مفيش مبيعات مسلّمة في الفترة دي</td></tr>'}</tbody></table></div>`;
-  $("acc").innerHTML=`<div class="card"><label style="margin-inline-end:8px">الفترة:</label><select id="per" style="width:auto;display:inline-block"><option value="all">كل الفترات</option><option value="week">هذا الأسبوع</option><option value="lastweek">الأسبوع الماضي</option><option value="month">هذا الشهر</option></select></div>
+  $("acc").innerHTML=`<div class="card"><label style="margin-inline-end:8px" for="per">الفترة:</label><select id="per" style="width:auto;display:inline-block"><option value="all">كل الفترات</option><option value="week">هذا الأسبوع</option><option value="lastweek">الأسبوع الماضي</option><option value="month">هذا الشهر</option></select></div>
 <div class="stats"><div><b>${fm(totP)}</b>مبيعات مسلّمة</div><div><b>${fm(own)}</b>مبيعات منتجاتي</div><div><b>${fm(comm)}</b>نسبتي من البائعين (حسب الباقة، والأوردرات الخاصة ${SPECIAL_RATE*100}%)</div><div><b>${fm(rsh)}</b>نسبتي من التوصيل (${RIDER_RATE*100}%) بعد خصم نصيب الطيارين من التوصيل المجاني</div><div><b>${fm(own+comm+rsh)}</b>ربحي في الفترة (من غير الاشتراكات)</div><div><b>${subs}</b>اشتراكات شهرية متوقعة</div><div><b>${PR.length}</b>منتج (${units} قطعة)</div><div><b>${OR.filter(o=>o.status==="new"&&o.rider_status==="open"&&!isReady(o)).length}</b>طلبات قيد التجهيز</div></div>
 ${topT("🏆 أكثر 10 منتجات مبيعاً (حسب الفترة)",topP,true)}${topT("🏪 أكثر 5 متاجر مبيعاً (حسب الفترة)",topS,false)}
 <div class="card tw"><h3>حساب البائعين</h3><table><thead><tr><th>البائع</th><th>الباقة</th><th>باع (الفترة)</th><th>نسبتي (الفترة)</th><th>مستحقات للمنصة عند التاجر</th><th>اتسدد</th><th>المتبقي</th><th></th></tr></thead><tbody>${MS.map(m=>{const sp=SP[m.id]||0,d=CS[m.id]||0,p=paid(m);
@@ -358,7 +372,7 @@ $("acc").onclick=async ev=>{
 const itxt=o=>itOf(o).map(i=>E(i.name)+" × "+i.qty).join("، ");
 function renderPend(){
   const cx=OR.filter(o=>o.cancel_req&&o.status!=="cancelled"),ch=OI.filter(i=>i.req_qty!=null&&!i.cancelled),
-    nw=OR.filter(o=>o.status==="new"&&o.rider_status==="open"&&!o.cancel_req&&!isReady(o)&&!itOf(o).some(i=>i.req_qty!=null)),up=pq(),n=cx.length+ch.length+nw.length+up.length;
+    nw=OR.filter(o=>o.status==="new"&&o.rider_status==="open"&&!o.cancel_req&&!isReady(o)&&!itOf(o).some(i=>i.req_qty!=null)),up=pq(),n=cx.length+ch.length+nw.length+up.length;admRing(n);
   $("pend").innerHTML=n?`<div class="card" style="border-color:var(--o)"><h3>🔔 تنبيهات الطلبات (${n})</h3>
 ${up.map(r=>`<div class="irow">⬆️ <b>${E((MS.find(m=>m.id===r.merchant_id)||{name:"تاجر"}).name)}</b> طلب ترقية إلى <b>${planTxt(r.plan)}</b> <button class="btn sm" data-up="${r.id}" data-ok="1">موافقة</button><button class="btn s sm" data-up="${r.id}" data-ok="0">رفض</button></div>`).join("")}
 ${cx.map(o=>`<div class="irow">⚠️ <b>${E(mname((itOf(o)[0]||{}).merchant_id))}</b> طلب إلغاء الأوردر <b>#${o.id}</b> (${itxt(o)}) <button class="btn sm" data-c="rcxl" data-oid="${o.id}" data-v="1">تأكيد الإلغاء</button><button class="btn s sm" data-c="rcxl" data-oid="${o.id}" data-v="0">رفض</button></div>`).join("")}
@@ -375,7 +389,7 @@ function renderO(){
   $("orders").innerHTML=OR.slice(0,150).map(o=>{
     const it=itOf(o),rd=RD.find(r=>r.id===o.rider_id),cxd=o.status==="cancelled",dv=o.rider_status==="delivered",open=o.rider_status==="open"&&!cxd,rdy=isReady(o);
     const stg=cxd?"ملغي ❌":o.cancel_req?"طلب إلغاء من البائع ⚠️":dv?"تم التسليم ✅":o.rider_status==="picked"?"مع الطيار في الطريق 🛵":o.rider_id?"الطيار قبل 📦":rdy?"جاهز للطيارين 📦":"قيد التجهيز ⏳";
-    const ship=open?`<div class="row"><label style="margin:0">🚚 التوصيل (ج.م):</label><input id="sh${o.id}" type="number" min="0" max="500" step="any" value="${+o.shipping}" style="width:90px;margin:0"><button class="btn s sm" data-c="ship" data-oid="${o.id}">حفظ التوصيل</button></div>`:`<div class="row"><b>🚚 التوصيل: ${fm(+o.shipping)} ج.م</b></div>`;
+    const ship=open?`<div class="row"><label style="margin:0" for="sh${o.id}">🚚 التوصيل (ج.م):</label><input id="sh${o.id}" type="number" min="0" max="500" step="any" value="${+o.shipping}" style="width:90px;margin:0"><button class="btn s sm" data-c="ship" data-oid="${o.id}">حفظ التوصيل</button></div>`:`<div class="row"><b>🚚 التوصيل: ${fm(+o.shipping)} ج.م</b></div>`;
     return`<div class="ord"><div class="row"><b>#${o.id}</b>${o.kind==="special"?'<span class="pill">طلب خاص (عهدة المنصة)</span>':o.origin==="merchant"?'<span class="pill">أوردر تاجر (4%)</span>':""}<span class="mu">📍 ${E(o.area||"")}</span><span>${E(o.name)}</span><span dir="ltr">${E(o.phone)}</span><span class="pill ${dv?"g2":cxd?"z":""}">${stg}</span><span class="mu">${new Date(o.created_at).toLocaleString("ar-EG")}</span></div>
 <div class="mu">${E(o.address||"")} ${o.note?"· "+E(o.note):""}</div>
 ${it.map(i=>`<div class="irow"><div class="row"><span>🛒 ${E(i.name)} × ${i.qty} = ${fm(i.price*i.qty)} ج.م</span><span class="mu">(${i.shop_label?E(i.shop_label):E(mname(i.merchant_id))})</span><span class="pill ${i.ready?"g2":""}">${i.ready?"جاهز ✔":"⏳"}</span>${i.cancelled?'<span class="pill z">ملغي</span>':""}${i.req_qty!=null?`<span class="pill z">طلب تعديل إلى ${i.req_qty}</span><button class="btn sm" data-c="rchg" data-id="${i.id}" data-v="1">موافقة</button><button class="btn s sm" data-c="rchg" data-id="${i.id}" data-v="0">رفض</button>`:""}${open&&!i.cancelled?`<button class="btn s sm" data-c="adj" data-id="${i.id}" data-q="${i.qty}" data-p="${i.price}">تعديل</button>`:""}</div></div>`).join("")}
@@ -449,7 +463,7 @@ $("lg_url").oninput=prevLogo;
 $("id_sv").onclick=async()=>{const ph=$("sp_ph").value.trim();if(ph&&!/^0?1\d{9}$/.test(ph.replace(/\D/g,"")))return msg("رقم خدمة العملاء غير صحيح");
   const t=new Date().toISOString(),{error}=await sb.from("settings").upsert([{key:"support",value:{phone:ph},updated_at:t},{key:"logo",value:{url:$("lg_url").value.trim()},updated_at:t},{key:"hero",value:{text:$("hr_tx").value.trim()},updated_at:t}]);
   error?msg(error.message):msg("اتحفظ وبيظهر في الموقع فوراً")};
-$("rl_sv").onclick=async()=>{const n=(id,lo,hi)=>{const x=parseFloat($(id).value);return x>=lo&&x<=hi?x:null},t=new Date().toISOString();
+$("rl_sv").onclick=async()=>{const n=(id,lo,hi)=>{const x=Number.parseFloat($(id).value);return x>=lo&&x<=hi?x:null},t=new Date().toISOString();
   const ru={expire_hours:n("ru_exp",1,720),rider_cap:n("ru_cap",0,1e6),max_qty:n("ru_qty",1,1000),max_pending:n("ru_pen",1,100),max_order:n("ru_max",50,1e6),free_min:n("ru_free",0,1e5),max_active_orders:n("ru_act",1,100),max_active_value:n("ru_actv",100,1e7),place_per_min:n("ru_ppm",1,1000)};
   if(Object.values(ru).some(x=>x===null))return msg("في رقم غلط في القيم");
   const{error}=await sb.from("settings").upsert({key:"rules",value:ru,updated_at:t});error?msg(error.message):(msg("اتحفظ"),load())};
@@ -478,12 +492,12 @@ const rrAvg=r=>{const x=REV.riders[String(r.id)];return x?`<span class="pill ${x
 function payDlg(o,isRider,due){
   const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:50";
   d.innerHTML=`<div class="card" style="max-width:440px;width:92%"><h3>تسديد ${isRider?"الطيار":"البائع"}</h3><div><b>${E(o.name)}</b></div><div dir="ltr" style="text-align:right">${E(o.phone||"—")}</div>
-  <div style="margin:8px 0">المبلغ المستحق حالياً: <b>${fm(due)} ج.م</b></div><label>المبلغ اللي اتسدد (ج.م)</label><input id="pd_a" type="number" min="0" step="any" value="${due>0?fm(due):""}">
+  <div style="margin:8px 0">المبلغ المستحق حالياً: <b>${fm(due)} ج.م</b></div><label for="pd_a">المبلغ اللي اتسدد (ج.م)</label><input id="pd_a" type="number" min="0" step="any" value="${due>0?fm(due):""}">
   ${isRider?'<label class="ck"><input type="checkbox" id="pd_adv"> ده مبلغ أنا سلّمته للطيار (عهدة لشراء طلبات خاصة)</label>':""}
-  <label>ملاحظة (اختياري)</label><input id="pd_n" maxlength="120"><div class="row" style="margin-top:8px"><button class="btn" id="pd_ok">تسجيل التسديد</button><button class="btn s" id="pd_x">إلغاء</button></div></div>`;
+  <label for="pd_n">ملاحظة (اختياري)</label><input id="pd_n" maxlength="120"><div class="row" style="margin-top:8px"><button class="btn" id="pd_ok">تسجيل التسديد</button><button class="btn s" id="pd_x">إلغاء</button></div></div>`;
   document.body.appendChild(d);const close=()=>d.remove();d.querySelector("#pd_x").onclick=close;
   d.querySelector("#pd_ok").onclick=async()=>{
-    let a=parseFloat(d.querySelector("#pd_a").value);if(!(a>0)||a>1e6)return msg("اكتب مبلغ صحيح");
+    let a=Number.parseFloat(d.querySelector("#pd_a").value);if(!(a>0)||a>1e6)return msg("اكتب مبلغ صحيح");
     const adv=isRider&&d.querySelector("#pd_adv").checked;
     if(!adv&&due>0&&a>due+0.01&&!confirm("المبلغ أكبر من المستحق ("+fm(due)+"). متأكد؟"))return;
     const note=d.querySelector("#pd_n").value.trim()||(adv?"عهدة للطيار":"تسديد");
@@ -503,13 +517,14 @@ function renderAcc(){
     <tr><td colspan="10"><details><summary class="mu">أوردرات ${E(r.name)} المسلّمة (${r.orders.length}) · هذا الأسبوع: ${wk.length} أوردر، نسبة المنصة ${fm(wk.reduce((a,o)=>a+ +o.share,0))}، رصيد التوصيل المجاني ${fm(wk.reduce((a,o)=>a+ +o.credit,0))}</summary><div class="irow"><b>سجل المدفوعات:</b> ${r.payments.map(x=>`${new Date(x.at).toLocaleString("ar-EG")}: ${fm(+x.amount)} ${x.status==="pending"?"(في انتظار تأكيد الطيار)":"تم السداد ✅"}`).join(" · ")||"—"}</div>${r.orders.map(o=>`<div class="irow">#${o.id} ${o.kind==="special"?"(طلب خاص)":""} ${o.free?"(توصيل مجاني بالنقاط)":""} · إجمالي ${fm(+o.total)} · توصيل ${fm(+o.shipping)} · نسبة المنصة ${fm(+o.share)}${o.free?" · رصيد الطيار "+fm(+o.credit):""}${o.kind==="special"?` · دفعت المنصة ${fm(+o.special_cost||0)}`:""}${+o.merchant_due?` · فلوس تاجر لسه معاه ${fm(+o.merchant_due)}`:""}</div>`).join("")||"—"}</details></td></tr>`}).join("")||'<tr><td colspan="10" class="mu">مفيش طيارين</td></tr>'}</tbody></table></div>`;
   $("acc_all").onclick=async()=>{if(!confirm("إرسال حساب كل طيار ليه؟"))return;const r=await sb.rpc("admin_notify_riders_accounts");r.error?msg(r.error.message):msg("اتبعت الحساب لـ "+r.data+" طيار")};
   box.onclick=async ev=>{const b=ev.target.closest("[data-r]");if(!b)return;const id=+b.dataset.id,r=ACC.find(x=>x.id===id),rd=RD.find(x=>x.id===id)||r;
-    if(b.dataset.r==="collect"){const l=+r.bal.left;if(!confirm("تأكيد استلام "+fm(l)+" ج.م من الطيار "+r.name+" (الحساب الأسبوعي)؟"))return;
+    if(b.dataset.r==="collect"){const l=+r.bal.left;if(!await confirmMoney("تأكيد استلام حساب الطيار",[["الطيار",r.name],["المبلغ المستلم",fm(l)+" ج.م"],["رصيده قبل (عليه للمنصة)",fm(l)+" ج.م"],["رصيده بعد","0 ج.م"]],"تأكيد الاستلام"))return;
       return busy(b,async()=>{const x=await sb.rpc("admin_rider_collect",{p_rider:id,p_amount:Math.round(l*100)/100});x.error?msg(x.error.message):(msg("تم تأكيد استلام الحساب الأسبوعي"),load())})}
     else if(b.dataset.r==="payout"){const l=-(+r.bal.left)-(+r.bal.pending_payout||0);if(!(l>0.009))return msg("في دفعة معلّقة بالفعل");
-      if(!confirm("هتدفع "+fm(l)+" ج.م للطيار "+r.name+"؟ هتظهر له 'تم استلام المال' وبعد ما يضغطها يتصفّر حسابه."))return;
+      if(!await confirmMoney("تأكيد دفع للطيار",[["الطيار",r.name],["المبلغ المدفوع",fm(l)+" ج.م"],["مستحق له قبل",fm(-(+r.bal.left))+" ج.م"],["مستحق له بعد",fm(-(+r.bal.left)-l)+" ج.م"]],"تأكيد الدفع"))return;
       return busy(b,async()=>{const x=await sb.rpc("admin_rider_payout",{p_rider:id,p_amount:Math.round(l*100)/100});x.error?msg(x.error.message):(msg("اتسجلت الدفعة، في انتظار تأكيد الطيار"),load())})}
-    else if(b.dataset.r==="adv"){const v=parseFloat(prompt("مبلغ العهدة اللي سلّمته للطيار (لشراء الطلبات الخاصة):",""));if(!(v>0))return;
-      return busy(b,async()=>{const x=await sb.from("rider_payments").insert({rider_id:id,amount:-Math.round(v*100)/100,note:"عهدة للطيار",status:"done"});x.error?msg(x.error.message):(msg("اتسجلت العهدة"),load())})}
+    else if(b.dataset.r==="adv"){const v=Number.parseFloat(prompt("مبلغ العهدة اللي سلّمته للطيار (لشراء الطلبات الخاصة):",""));if(!(v>0))return;
+      const amt=Math.round(v*100)/100;if(!await confirmMoney("تأكيد عهدة للطيار",[["الطيار",r.name],["مبلغ العهدة",fm(amt)+" ج.م"],["الرصيد قبل",fm(+r.bal.left)+" ج.م"],["الرصيد بعد",fm((+r.bal.left)-amt)+" ج.م"]],"تأكيد العهدة"))return;
+      return busy(b,async()=>{const x=await sb.rpc("admin_rider_advance",{p_rider:id,p_amount:amt});x.error?msg(x.error.message):(msg("اتسجلت العهدة"),load())})}
     else if(b.dataset.r==="nt"){const t=prompt("نص الإشعار (سيبه فاضي لإرسال الحساب تلقائي):","");if(t===null)return;const x=await sb.rpc("admin_notify_rider",{p_rider:id,p_body:t.trim()||null});x.error?msg(x.error.message):msg("اتبعت الإشعار للطيار")}
     else if(b.dataset.r==="rep")printHtml(riderReport(r))}}
 function riderReport(r){const b=r.bal;
@@ -529,13 +544,14 @@ function renderU(k){
   box.innerHTML=`<div class="row"><b>الإجمالي: ${d.total}</b><span class="mu">صفحة ${d.page} من ${pages}</span><button class="btn s sm" data-pg="-1"${d.page<=1?" disabled":""}>السابق</button><button class="btn s sm" data-pg="1"${d.page>=pages?" disabled":""}>التالي</button></div>
   <table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الموبايل</th><th>المنطقة والعنوان</th><th>النوع</th><th>أوردرات</th>${k==="black"?"<th>سبب الحظر</th>":"<th>الحالة</th>"}<th></th></tr></thead><tbody>${d.rows.map(u=>`<tr><td>${E(u.full_name||"—")}<small class="mu">${new Date(u.created_at).toLocaleDateString("ar-EG")}</small></td><td dir="ltr">${E(u.email||"")}</td><td dir="ltr">${E(u.phone||"—")}</td><td>${E(u.area||"")} ${E(u.address||"")}</td><td>${RLB[u.role]||u.role}</td><td>${u.orders}</td>
     ${k==="black"?`<td>${E(u.ban_reason||"")}<small class="mu">${u.banned_at?new Date(u.banned_at).toLocaleDateString("ar-EG"):""}</small></td>`:`<td><span class="pill ${u.is_banned?"z":"g2"}">${u.is_banned?"محظور":"نشط"}</span></td>`}
-    <td class="act">${u.is_banned?`<button class="btn s sm" data-u="unban" data-id="${u.id}">فك الحظر</button>`:u.role==="customer"?`<button class="btn d sm" data-u="ban" data-id="${u.id}">حظر</button>`:""}</td></tr>`).join("")||'<tr><td colspan="8" class="mu">مفيش نتايج</td></tr>'}</tbody></table>`}
+    <td class="act">${u.is_banned?`<button class="btn s sm" data-u="unban" data-id="${u.id}">فك الحظر</button>`:u.role==="customer"?`${u.phone?`<button class="btn s sm" data-u="rel" data-id="${u.id}">فك ربط الرقم</button>`:""}<button class="btn d sm" data-u="ban" data-id="${u.id}">حظر</button>`:""}</td></tr>`).join("")||'<tr><td colspan="8" class="mu">مفيش نتايج</td></tr>'}</tbody></table>`}
 for(const k of ["users","black"]){
   const box=$(k==="black"?"bbox":"ubox"),qi=$(k==="black"?"bq":"uq"),go=$(k==="black"?"bgo":"ugo");
   go.onclick=()=>{UP[k].q=qi.value.trim();UP[k].page=1;loadU(k)};qi.onkeydown=ev=>{if(ev.key==="Enter")go.onclick()};
   box.onclick=async ev=>{
     const pg=ev.target.closest("[data-pg]");if(pg){UP[k].page=Math.max(1,UP[k].page+ +pg.dataset.pg);return loadU(k)}
     const b=ev.target.closest("[data-u]");if(!b)return;
+    if(b.dataset.u==="rel"){if(!confirm("فك ربط رقم الموبايل من الحساب ده؟ العميل هيضطر يكتب رقمه تاني (استخدمه لما العميل يغيّر حساب جوجل)."))return;const r=await sb.rpc("admin_release_phone",{p_id:b.dataset.id});r.error?msg(r.error.message):(msg("تم فك ربط الرقم"),loadU(k));return}
     if(b.dataset.u==="ban"){const why=prompt("سبب الحظر (إجباري، هيظهر للمستخدم):");if(why===null)return;if(why.trim().length<3)return msg("اكتب سبب الحظر");
       const r=await sb.rpc("admin_ban_user",{p_id:b.dataset.id,p_reason:why.trim()});r.error?msg(r.error.message):(msg("تم حظر المستخدم"),loadU(k))}
     else{if(!confirm("فك الحظر عن المستخدم؟"))return;const r=await sb.rpc("admin_unban_user",{p_id:b.dataset.id});r.error?msg(r.error.message):(msg("تم فك الحظر"),loadU(k))}}}
